@@ -1,0 +1,374 @@
+diff --git a/system/main.c b/system/main.c
+index 6868426..e92a699 100644
+--- a/system/main.c
++++ b/system/main.c
+@@ -48,21 +48,21 @@
+  * and runs virgl. At the default QoS it competes with the vCPU threads, so a
+  * busy guest on a busy Mac delays it by tens of ms and the sound breaks up.
+  * User-interactive QoS (as the window thread) puts it first.
+- * TRYOMARCHY_MAIN_LOOP_QOS=default keeps the default.
++ * OMAKASEBSD_MAIN_LOOP_QOS=default keeps the default.
+  */
+ static void tryomarchy_main_loop_qos(void)
+ {
+-    const char *v = getenv("TRYOMARCHY_MAIN_LOOP_QOS");
++    const char *v = getenv("OMAKASEBSD_MAIN_LOOP_QOS");
+ 
+     if (v && strcmp(v, "default") == 0) {
+-        fprintf(stderr, "Try Omarchy: main loop QoS: default\n");
++        fprintf(stderr, "Try OmakaseBSD: main loop QoS: default\n");
+         return;
+     }
+     if (pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) != 0) {
+-        fprintf(stderr, "Try Omarchy: main loop QoS: default (user-interactive refused)\n");
++        fprintf(stderr, "Try OmakaseBSD: main loop QoS: default (user-interactive refused)\n");
+         return;
+     }
+-    fprintf(stderr, "Try Omarchy: main loop QoS: user-interactive\n");
++    fprintf(stderr, "Try OmakaseBSD: main loop QoS: user-interactive\n");
+ }
+ #endif
+ 
+diff --git a/ui/cocoa.m b/ui/cocoa.m
+index 8123dc1..1ca8eb3 100644
+--- a/ui/cocoa.m
++++ b/ui/cocoa.m
+@@ -116,7 +116,7 @@ static void cocoa_switch(DisplayChangeListener *dcl,
+ 
+ /*
+  * One virtio-gpu head: its console, listener, surface and window. Immersive
+- * mode gives every Mac display a head; TRYOMARCHY_DISPLAY_LAYOUT names each
++ * mode gives every Mac display a head; OMAKASEBSD_DISPLAY_LAYOUT names each
+  * output's place on the guest desktop, in Hyprland's logical pixels, so one
+  * absolute pointer can cover every window. A window has one head.
+  */
+@@ -379,14 +379,14 @@ static bool bool_with_bql(BoolCodeBlock block)
+ {
+     NSString *name = qemu_name ? [NSString stringWithUTF8String:qemu_name] : nil;
+ 
+-    return [name length] ? name : @"Try Omarchy";
++    return [name length] ? name : @"Try OmakaseBSD";
+ }
+ 
+ /*
+  * Apple ISO keyboards engrave Section / the extra ISO key differently from PC
+  * ISO boards. Through Cocoa, KEY_GRAVE and KEY_102ND arrive swapped relative to
+  * the physical positions Linux XKB (and Applealu ISO models) expect. Only the
+- * launch-time TRYOMARCHY_KEYBOARD value may enable this swap so it matches the
++ * launch-time OMAKASEBSD_KEYBOARD value may enable this swap so it matches the
+  * guest model. No env means no swap.
+  */
+ static int cocoa_iso_swap_cached = -1;
+@@ -398,7 +398,7 @@ static bool cocoa_host_keyboard_is_iso(void)
+     if (cocoa_iso_swap_cached >= 0) {
+         return cocoa_iso_swap_cached;
+     }
+-    geometry = getenv("TRYOMARCHY_KEYBOARD");
++    geometry = getenv("OMAKASEBSD_KEYBOARD");
+     if (geometry != NULL && geometry[0] != '\0') {
+         cocoa_iso_swap_cached = strcmp(geometry, "iso") == 0;
+         return cocoa_iso_swap_cached;
+@@ -409,7 +409,7 @@ static bool cocoa_host_keyboard_is_iso(void)
+ 
+ /*
+  * On a Mac with a non-Latin input method, Caps Lock can switch input source:
+- * on Korean Macs it is the 한/영 key. The launcher sets TRYOMARCHY_CAPS_LOCK
++ * on Korean Macs it is the 한/영 key. The launcher sets OMAKASEBSD_CAPS_LOCK
+  * to hangul when Korean is the Mac's only such input method, and to
+  * input-method when there are others. None of this is documented by Apple; it
+  * follows what macOS was measured to do on a Korean Mac:
+@@ -448,7 +448,7 @@ static CocoaCapsLockMode cocoa_caps_lock_mode(void)
+     const char *mode;
+ 
+     if (cocoa_caps_lock_mode_cached < 0) {
+-        mode = getenv("TRYOMARCHY_CAPS_LOCK");
++        mode = getenv("OMAKASEBSD_CAPS_LOCK");
+         cocoa_caps_lock_mode_cached =
+             mode == NULL ? COCOA_CAPS_LOCK_MODE_OFF :
+             strcmp(mode, "hangul") == 0 ? COCOA_CAPS_LOCK_MODE_HANGUL :
+@@ -896,7 +896,7 @@ static NSRect cocoa_desktop_rect(void)
+ }
+ 
+ /*
+- * The guest's own layout, as dev.tryomarchy.display reports it: each output's
++ * The guest's own layout, as org.omakasebsd.display reports it: each output's
+  * place and logical size on the desktop the absolute pointer covers. Once a
+  * display's scale differs from its Mac display's, that desktop no longer
+  * matches the Mac's arrangement, so the pointer follows the guest's layout
+@@ -1023,7 +1023,7 @@ static void cocoa_guest_layout_line(NSData *line)
+ 
+     if (!count) {
+         if (!guest_layout_warned) {
+-            warn_report("Try Omarchy: ignoring a display layout report from the guest");
++            warn_report("Try OmakaseBSD: ignoring a display layout report from the guest");
+             guest_layout_warned = true;
+         }
+         return;
+@@ -1090,12 +1090,12 @@ static void cocoa_guest_layout_read(int fd)
+ }
+ 
+ /*
+- * The launcher's socket for dev.tryomarchy.display (TRYOMARCHY_DISPLAY_SOCKET),
++ * The launcher's socket for org.omakasebsd.display (OMAKASEBSD_DISPLAY_SOCKET),
+  * served by this QEMU's own chardev. Reconnects a second after it closes.
+  */
+ static void cocoa_guest_layout_connect(void)
+ {
+-    const char *path = getenv("TRYOMARCHY_DISPLAY_SOCKET");
++    const char *path = getenv("OMAKASEBSD_DISPLAY_SOCKET");
+     struct sockaddr_un address = { .sun_family = AF_UNIX };
+     int fd;
+ 
+@@ -1177,17 +1177,17 @@ static void cocoa_enter_full_screen(unsigned index)
+         return;
+     }
+     if (head->full_screen_tries > 0 && ![NSApp isActive]) {
+-        info_report("Try Omarchy: display %u enters full screen once the app is active",
++        info_report("Try OmakaseBSD: display %u enters full screen once the app is active",
+                     index + 1);
+         return;
+     }
+     if (head->full_screen_tries >= COCOA_FULL_SCREEN_TRIES) {
+-        warn_report("Try Omarchy: display %u did not enter full screen", index + 1);
++        warn_report("Try OmakaseBSD: display %u did not enter full screen", index + 1);
+         head->full_screen_wanted = false;
+         return;
+     }
+     if (head->full_screen_tries++) {
+-        info_report("Try Omarchy: display %u did not enter full screen; asking again",
++        info_report("Try OmakaseBSD: display %u did not enter full screen; asking again",
+                     index + 1);
+     }
+     [head->window toggleFullScreen:nil];
+@@ -1495,7 +1495,7 @@ static CGEventRef handleTapEvent(CGEventTapProxy proxy, CGEventType type, CGEven
+         bool down;
+ 
+         if (media_keys_enabled && [view isKeyboardCaptured] &&
+-            !getenv("TRYOMARCHY_INPUT_OBSERVE_ONLY") &&
++            !getenv("OMAKASEBSD_INPUT_OBSERVE_ONLY") &&
+             [systemEvent subtype] == 8 /* NX_SUBTYPE_AUX_CONTROL_BUTTONS */ &&
+             cocoa_media_key([systemEvent data1], &qcode, &down)) {
+             [view sendMediaKey:qcode down:down];
+@@ -1535,7 +1535,7 @@ static CGEventRef handleTapEvent(CGEventTapProxy proxy, CGEventType type, CGEven
+      */
+     if (keyboard_released && [NSApp isActive] && cocoa_head_window_is_key() &&
+         (type == kCGEventKeyDown || type == kCGEventKeyUp) &&
+-        !getenv("TRYOMARCHY_INPUT_OBSERVE_ONLY")) {
++        !getenv("OMAKASEBSD_INPUT_OBSERVE_ONLY")) {
+         bool pressed;
+ 
+         if (cocoa_release_key_event(
+@@ -1553,7 +1553,7 @@ static CGEventRef handleTapEvent(CGEventTapProxy proxy, CGEventType type, CGEven
+     }
+ 
+     NSEvent *event = [NSEvent eventWithCGEvent:cgEvent];
+-    if (getenv("TRYOMARCHY_INPUT_OBSERVE_ONLY")) {
++    if (getenv("OMAKASEBSD_INPUT_OBSERVE_ONLY")) {
+         [view isKeyboardCaptured];
+         return cgEvent;
+     }
+@@ -1621,7 +1621,7 @@ static void cocoa_touch_scroll_send_frame(void *opaque,
+ /*
+  * The strip AppKit keeps clear of a camera housing at the top of this screen,
+  * in points, or 0: external displays, Macs without a notch and the built-in
+- * panel's modes below the camera have none. TRYOMARCHY_NOTCH=0 reports none
++ * panel's modes below the camera have none. OMAKASEBSD_NOTCH=0 reports none
+  * anywhere, which keeps AppKit's full screen below the housing.
+  */
+ static CGFloat cocoa_notch_strip(NSScreen *screen)
+@@ -1741,7 +1741,7 @@ static void cocoa_notch_hook_install(void)
+     }
+     if (!method || strcmp(method_getTypeEncoding(method), "B16@0:8") != 0) {
+         notch_panel_enabled = false;
+-        info_report("Try Omarchy: full screen stays below the camera strip "
++        info_report("Try OmakaseBSD: full screen stays below the camera strip "
+                     "(AppKit's full-screen menu bar reservation changed)");
+         return;
+     }
+@@ -2069,11 +2069,11 @@ - (void) updateNotchLevel
+ 
+         notchCovered = covered;
+         if (covered) {
+-            info_report("Try Omarchy: full screen covers the camera strip "
++            info_report("Try OmakaseBSD: full screen covers the camera strip "
+                         "(%gx%g points, strip %g)", size.width, size.height,
+                         cocoa_notch_strip([window screen]));
+         } else {
+-            info_report("Try Omarchy: full screen no longer covers the camera strip");
++            info_report("Try OmakaseBSD: full screen no longer covers the camera strip");
+         }
+     }
+ }
+@@ -3264,7 +3264,7 @@ - (BOOL) isKeyboardCaptured
+                     (isMouseGrabbed || full_grab_enabled) && !keyboard_released;
+ 
+     /* Opt-in diagnostics contain focus state only, never key contents. */
+-    if (getenv("TRYOMARCHY_INPUT_TRACE")) {
++    if (getenv("OMAKASEBSD_INPUT_TRACE")) {
+         static pid_t lastForegroundPID = -2;
+         static int lastState = -1;
+         int state = ([NSApp isActive] ? 1 : 0) | (keyWindow ? 2 : 0) |
+@@ -3599,7 +3599,7 @@ - (void)windowDidFailToEnterFullScreen:(NSWindow *)window
+     QemuCocoaHead *head = [cocoa_view_of_window(window) head];
+ 
+     head->full_screen_entering = false;
+-    warn_report("Try Omarchy: display %u failed to enter full screen (active %d, level %ld)",
++    warn_report("Try OmakaseBSD: display %u failed to enter full screen (active %d, level %ld)",
+                 head->index + 1, [NSApp isActive], (long)[window level]);
+ }
+ 
+@@ -4379,25 +4379,25 @@ static void cocoa_clipboard_request(QemuClipboardInfo *info,
+  * QEMU thread, the vCPUs too, then runs at background priority, and the guest
+  * slows to a fraction of its speed. Hold an activity for the whole run so the
+  * VM keeps working while nobody looks at it; idle system sleep stays allowed,
+- * and the app pauses the VM itself for Mac sleep. TRYOMARCHY_APP_NAP=1 lets
++ * and the app pauses the VM itself for Mac sleep. OMAKASEBSD_APP_NAP=1 lets
+  * macOS nap it, for measurements.
+  */
+ static void cocoa_hold_no_app_nap_activity(void)
+ {
+     static id activity;
+-    const char *allow = getenv("TRYOMARCHY_APP_NAP");
++    const char *allow = getenv("OMAKASEBSD_APP_NAP");
+ 
+     if (activity) {
+         return;
+     }
+     if (allow && strcmp(allow, "1") == 0) {
+-        info_report("Try Omarchy: App Nap allowed (TRYOMARCHY_APP_NAP=1)");
++        info_report("Try OmakaseBSD: App Nap allowed (OMAKASEBSD_APP_NAP=1)");
+         return;
+     }
+     activity = [[[NSProcessInfo processInfo]
+         beginActivityWithOptions:NSActivityUserInitiatedAllowingIdleSystemSleep
+-                          reason:@"Omarchy is running"] retain];
+-    info_report("Try Omarchy: App Nap off while the VM runs");
++                          reason:@"OmakaseBSD is running"] retain];
++    info_report("Try OmakaseBSD: App Nap off while the VM runs");
+ }
+ 
+ static int cocoa_main(void)
+@@ -4780,7 +4780,7 @@ static void cocoa_gl_context_created(DisplayChangeListener *dcl,
+         return;
+     }
+     secondary_heads_enabled = true;
+-    info_report("Try Omarchy: '%s' renders with GL; %u more display(s) join",
++    info_report("Try OmakaseBSD: '%s' renders with GL; %u more display(s) join",
+                 name, head_count - 1);
+     dispatch_async(dispatch_get_main_queue(), ^{
+         for (unsigned i = 1; i < head_count; i++) {
+@@ -4802,7 +4802,7 @@ static void cocoa_guest_reset(void *opaque)
+         heads[i].logicalSize = NSZeroSize;
+         qemu_console_set_ui_info(heads[i].dcl.con, &info, false);
+     }
+-    info_report("Try Omarchy: guest reset; %u display(s) wait for the next desktop",
++    info_report("Try OmakaseBSD: guest reset; %u display(s) wait for the next desktop",
+                 head_count - 1);
+ }
+ 
+@@ -4851,7 +4851,7 @@ static void cocoa_display_early_init(DisplayOptions *o)
+ 
+ static void cocoa_set_product_icon(void)
+ {
+-    const char *configured = getenv("TRYOMARCHY_PRODUCT_ICON");
++    const char *configured = getenv("OMAKASEBSD_PRODUCT_ICON");
+     NSString *iconPath = nil;
+ 
+     if (configured && configured[0] == '/') {
+@@ -4870,7 +4870,7 @@ static void cocoa_set_product_icon(void)
+               stringByDeletingLastPathComponent]
+              stringByDeletingLastPathComponent];
+         iconPath =
+-            [resourcesPath stringByAppendingPathComponent:@"TryOmarchy.icns"];
++            [resourcesPath stringByAppendingPathComponent:@"TryOmakaseBSD.icns"];
+     }
+ 
+     NSImage *icon = iconPath ? [[NSImage alloc] initWithContentsOfFile:iconPath] : nil;
+@@ -4883,13 +4883,13 @@ static void cocoa_set_product_icon(void)
+ 
+ /*
+  * The top of the part of a display the guest covers: below the camera strip
+- * when full screen stays out of it (TRYOMARCHY_NOTCH=0), as the launcher
++ * when full screen stays out of it (OMAKASEBSD_NOTCH=0), as the launcher
+  * measures it. Read from the environment because the heads are placed before
+  * the display options are.
+  */
+ static CGFloat cocoa_display_top(NSScreen *screen)
+ {
+-    const char *notch = getenv("TRYOMARCHY_NOTCH");
++    const char *notch = getenv("OMAKASEBSD_NOTCH");
+     CGFloat inset = notch && !strcmp(notch, "0") ? MAX(0, [screen safeAreaInsets].top) : 0;
+ 
+     return NSMaxY([screen frame]) - inset;
+@@ -4919,14 +4919,14 @@ static CGFloat cocoa_display_top(NSScreen *screen)
+ }
+ 
+ /*
+- * TRYOMARCHY_DISPLAY_LAYOUT names the launcher's arrangement, the Mac's main
++ * OMAKASEBSD_DISPLAY_LAYOUT names the launcher's arrangement, the Mac's main
+  * display first: "Virtual-1:0x458,Virtual-2:1512x0". Head N-1 shows output
+  * Virtual-N on the display at that place. Without it, or with one entry,
+  * there is one head, as before.
+  */
+ static void cocoa_place_heads(void)
+ {
+-    const char *layout = getenv("TRYOMARCHY_DISPLAY_LAYOUT");
++    const char *layout = getenv("OMAKASEBSD_DISPLAY_LAYOUT");
+     g_auto(GStrv) entries = NULL;
+     unsigned placed = 0;
+ 
+@@ -4942,7 +4942,7 @@ static void cocoa_place_heads(void)
+         if (sscanf(entries[i], "Virtual-%u:%dx%d%n", &output, &x, &y, &end) != 3 ||
+             end < 0 || entries[i][end] || output != i + 1 ||
+             x < 0 || y < 0 || x > COCOA_MAX_DESKTOP || y > COCOA_MAX_DESKTOP) {
+-            warn_report("Try Omarchy: ignoring display layout entry '%s'", entries[i]);
++            warn_report("Try OmakaseBSD: ignoring display layout entry '%s'", entries[i]);
+             break;
+         }
+         heads[i].index = i;
+@@ -4976,7 +4976,7 @@ static void cocoa_add_heads(QemuCocoaAppController *controller)
+     head_count = 1;
+     for (unsigned i = 1; i < count; i++) {
+         QemuCocoaHead *head = &heads[i];
+-        QemuConsole *con = qemu_console_lookup_by_device_name("omarchy-gpu", i, NULL);
++        QemuConsole *con = qemu_console_lookup_by_device_name("omakasebsd-display", i, NULL);
+         NSScreen *screen = cocoa_screen_at_desktop_position(head->desktop_x, head->desktop_y);
+         NSRect frame;
+         NSWindow *window;
+@@ -4985,11 +4985,11 @@ static void cocoa_add_heads(QemuCocoaAppController *controller)
+             con = qemu_console_lookup_by_index(i);
+         }
+         if (!con || !qemu_console_is_graphic(con)) {
+-            warn_report("Try Omarchy: no console for display %u; using %u display(s)", i + 1, i);
++            warn_report("Try OmakaseBSD: no console for display %u; using %u display(s)", i + 1, i);
+             break;
+         }
+         if (!screen) {
+-            warn_report("Try Omarchy: no display at %dx%d for Virtual-%u; using %u display(s)",
++            warn_report("Try OmakaseBSD: no display at %dx%d for Virtual-%u; using %u display(s)",
+                         head->desktop_x, head->desktop_y, i + 1, i);
+             break;
+         }
+@@ -5128,10 +5128,10 @@ static void cocoa_display_init(DisplayState *ds, DisplayOptions *opts)
+ 
+     full_grab_enabled = opts->u.cocoa.has_full_grab &&
+                         opts->u.cocoa.full_grab;
+-    notch_panel_enabled = !getenv("TRYOMARCHY_NOTCH") ||
+-                          strcmp(getenv("TRYOMARCHY_NOTCH"), "0") != 0;
++    notch_panel_enabled = !getenv("OMAKASEBSD_NOTCH") ||
++                          strcmp(getenv("OMAKASEBSD_NOTCH"), "0") != 0;
+     if (!notch_panel_enabled) {
+-        info_report("Try Omarchy: full screen stays below the camera strip (TRYOMARCHY_NOTCH=0)");
++        info_report("Try OmakaseBSD: full screen stays below the camera strip (OMAKASEBSD_NOTCH=0)");
+     }
+     cocoa_notch_hook_install();
+     cocoa_add_heads(controller);
+@@ -5188,7 +5188,7 @@ static void cocoa_display_init(DisplayState *ds, DisplayOptions *opts)
+         [heads[i].view updateUIInfo];
+     }
+     if (head_count > 1) {
+-        info_report("Try Omarchy: %u displays", head_count);
++        info_report("Try OmakaseBSD: %u displays", head_count);
+ #ifdef CONFIG_OPENGL
+         qemu_register_reset(cocoa_guest_reset, NULL);
+ #endif

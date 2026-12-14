@@ -1,0 +1,29 @@
+diff --git a/ui/cocoa.m b/ui/cocoa.m
+index 4549ae9..8123dc1 100644
+--- a/ui/cocoa.m
++++ b/ui/cocoa.m
+@@ -1772,12 +1772,14 @@ - (id)initWithFrame:(NSRect)frameRect
+         [self setClipsToBounds:YES];
+ #endif
+         [self setWantsLayer:YES];
++#ifdef CONFIG_OPENGL
+         if (cgl) {
+             QemuCGLLayer *layer = [[QemuCGLLayer alloc] init];
+             layer->head = givenHead;
+             [self setLayer:layer];
+             [layer release];
+         }
++#endif
+         cursorLayer = [[CALayer alloc] init];
+         [cursorLayer setAnchorPoint:CGPointMake(0, 1)];
+         [cursorLayer setZPosition:1];
+@@ -5187,7 +5189,9 @@ static void cocoa_display_init(DisplayState *ds, DisplayOptions *opts)
+     }
+     if (head_count > 1) {
+         info_report("Try Omarchy: %u displays", head_count);
++#ifdef CONFIG_OPENGL
+         qemu_register_reset(cocoa_guest_reset, NULL);
++#endif
+     }
+     qemu_register_reset(cocoa_caps_lock_reset, NULL);
+     qemu_register_reset(cocoa_guest_layout_reset, NULL);

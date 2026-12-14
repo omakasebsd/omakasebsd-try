@@ -4,12 +4,12 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: macos/prepare-qemu-gpu-runtime.sh --source-qemu PATH --source-slirp PATH --source-virgl PATH [--archive-dir DIR]
+Usage: macos/prepare-qemu-gpu-runtime.sh --source-qemu PATH --source-slirp PATH [--archive-dir DIR]
 
 Stage, relocate, validate, and ad-hoc sign the source-built QEMU runtime at:
   macos/.build/qemu-gpu-runtime
 
-QEMU, libslirp, and VirGL are source-built; the remaining runtime closure comes from
+QEMU and libslirp are source-built; the remaining runtime closure comes from
 checksum-pinned bottles compatible with macOS 15 or newer;
 it never reads or bundles libraries from the build machine's Homebrew prefix.
 With --archive-dir, reuse pinned archives from DIR after verifying every hash.
@@ -18,7 +18,6 @@ EOF
 
 source_qemu=
 source_slirp=
-source_virgl=
 archive_cache=
 while (($#)); do
   case "$1" in
@@ -32,12 +31,6 @@ while (($#)); do
       (($# >= 2)) || { usage >&2; exit 64; }
       [[ -z $source_slirp ]] || { usage >&2; exit 64; }
       source_slirp=$2
-      shift 2
-      ;;
-    --source-virgl)
-      (($# >= 2)) || { usage >&2; exit 64; }
-      [[ -z $source_virgl ]] || { usage >&2; exit 64; }
-      source_virgl=$2
       shift 2
       ;;
     --archive-dir)
@@ -66,16 +59,6 @@ dependency_bundler="$native_dir/bundle-macho-dependencies.sh"
 compatibility_verifier="$native_dir/verify-macos-compatibility.sh"
 runtime_manifest="$native_dir/runtime-files.txt"
 
-angle_version=1.0.16
-angle_archive_name=angle-1.0.16.arm64_sequoia.bottle.tar.gz
-angle_url="https://github.com/startergo/homebrew-angle/releases/download/v1.0.16/$angle_archive_name"
-angle_sha256=29fe2175b157a65f12879f9a12b5c8f94d0a76fafdf41ff009a2fdb4e9df525c
-
-epoxy_version=1.0.5
-epoxy_archive_name=libepoxy-1.0.5.arm64_sequoia.bottle.tar.gz
-epoxy_url="https://github.com/startergo/homebrew-libepoxy/releases/download/v1.0.5/$epoxy_archive_name"
-epoxy_sha256=109384a1d37edf207a9b9f3d8950710c00767635b3c7ff295e3af83611876ef2
-
 die() {
   echo "qemu-gpu-runtime: $*" >&2
   exit 1
@@ -99,10 +82,7 @@ done
 [[ $(uname -m) == arm64 ]] || die "the pinned bottles require Apple Silicon (arm64)"
 macos_major=$(sw_vers -productVersion | awk -F. '{ print $1 }')
 [[ $macos_major =~ ^[0-9]+$ ]] || die "could not determine the macOS version"
-((macos_major >= 15)) || die "the pinned GPU bottles require macOS 15 or newer"
-[[ -n $source_virgl ]] || die "--source-virgl is required"
-[[ $source_virgl == /* && -f $source_virgl && ! -L $source_virgl ]] || \
-  die "--source-virgl must name an absolute regular library path"
+((macos_major >= 15)) || die "the pinned bottles require macOS 15 or newer"
 [[ -n $source_slirp ]] || die "--source-slirp is required"
 [[ $source_slirp == /* && -f $source_slirp && ! -L $source_slirp ]] || \
   die "--source-slirp must name an absolute regular library path"
@@ -133,7 +113,7 @@ publish_dir=
 remove_generated_dir() {
   local path=$1
   [[ -n $path && ( -e $path || -L $path ) ]] || return 0
-  if [[ $path == /private/tmp/omarchy-qemu-gpu-runtime.* || \
+  if [[ $path == "$build_dir"/qemu-gpu-runtime-work.* || \
         $path == "$build_dir"/.qemu-gpu-runtime.* ]]; then
     rm -rf -- "$path"
     return
@@ -155,7 +135,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-work_dir=$(mktemp -d /private/tmp/omarchy-qemu-gpu-runtime.XXXXXX)
+work_dir=$(mktemp -d "$build_dir/qemu-gpu-runtime-work.XXXXXX")
 archive_dir="$work_dir/archives"
 extract_dir="$work_dir/extracted"
 staged_runtime="$work_dir/runtime"
@@ -206,16 +186,6 @@ obtain_and_verify() {
   install -m 0644 "$cached" "$output"
 }
 
-angle_archive="$archive_dir/$angle_archive_name"
-epoxy_archive="$archive_dir/$epoxy_archive_name"
-obtain_and_verify "ANGLE $angle_version" "$angle_url" "$angle_sha256" "$angle_archive"
-obtain_and_verify "libepoxy $epoxy_version" "$epoxy_url" "$epoxy_sha256" "$epoxy_archive"
-
-pinned_bottle_validate_archive \
-  "ANGLE $angle_version" "$angle_archive" "angle/$angle_version"
-pinned_bottle_validate_archive \
-  "libepoxy $epoxy_version" "$epoxy_archive" "libepoxy/$epoxy_version"
-
 while IFS=$'\t' read -r formula version archive_name archive_root archive_sha; do
   archive="$archive_dir/$archive_name"
   pinned_bottle_obtain \
@@ -223,23 +193,7 @@ while IFS=$'\t' read -r formula version archive_name archive_root archive_sha; d
   pinned_bottle_validate_archive "$formula $version" "$archive" "$archive_root"
 done < <(pinned_core_bottle_manifest)
 
-epoxy_member="libepoxy/$epoxy_version/lib/libepoxy.0.dylib"
-egl_member="angle/$angle_version/lib/libEGL.dylib"
-gles_member="angle/$angle_version/lib/libGLESv2.dylib"
-pinned_bottle_require_regular_member \
-  "libepoxy $epoxy_version" "$epoxy_archive" "$epoxy_member"
-pinned_bottle_require_regular_member "ANGLE $angle_version" "$angle_archive" "$egl_member"
-pinned_bottle_require_regular_member "ANGLE $angle_version" "$angle_archive" "$gles_member"
-
-tar -xzf "$epoxy_archive" -C "$extract_dir" "$epoxy_member"
-tar -xzf "$angle_archive" -C "$extract_dir" "$egl_member" "$gles_member"
-
 install -m 0755 "$source_qemu" "$staged_runtime/bin/qemu-system-aarch64"
-install -m 0755 "$source_virgl" \
-  "$staged_runtime/lib/libvirglrenderer.1.dylib"
-install -m 0755 "$extract_dir/$epoxy_member" "$staged_runtime/lib/libepoxy.0.dylib"
-install -m 0755 "$extract_dir/$egl_member" "$staged_runtime/lib/libEGL.dylib"
-install -m 0755 "$extract_dir/$gles_member" "$staged_runtime/lib/libGLESv2.dylib"
 
 while IFS=$'\t' read -r archive_name member destination; do
   if [[ $destination == lib/libslirp.0.dylib ]]; then
@@ -335,7 +289,6 @@ verify_runtime_tree() {
   local display_help
   local device_help
   local netdev_help
-  local audio_help
   local marker
 
   while IFS= read -r -d '' path; do
@@ -429,12 +382,14 @@ verify_runtime_tree() {
   device_help=$("$qemu" -device help 2>&1) || \
     die "relocated QEMU could not enumerate devices: $device_help"
   for device in \
-    'name "virtio-gpu-gl-pci"' \
-    'name "intel-hda"' \
-    'name "hda-micro"' \
+    'name "bochs-display"' \
+    'name "qemu-xhci"' \
+    'name "usb-kbd"' \
+    'name "usb-tablet"' \
+    'name "virtio-blk-pci"' \
     'name "virtio-net-pci"' \
-    'name "virtio-9p-pci"' \
-    'name "virtio-pinch-pci"'; do
+    'name "virtio-rng-pci"' \
+    'name "virtio-balloon-pci"'; do
     [[ $device_help == *"$device"* ]] || die "relocated QEMU is missing device $device"
   done
 
@@ -446,18 +401,9 @@ verify_runtime_tree() {
   printf '%s\n' "$netdev_help" | awk '$1 == "user" { found = 1 } END { exit !found }' || \
     die "relocated QEMU is missing the SLIRP user network backend"
 
-  audio_help=$("$qemu" -machine none -accel qtest -audiodev help 2>&1) || \
-    die "relocated QEMU could not enumerate audio backends: $audio_help"
-  printf '%s\n' "$audio_help" | awk '$1 == "sdl" { found = 1 } END { exit !found }' || \
-    die "relocated QEMU is missing the SDL audio backend"
-
   for marker in \
-    OMARCHY_SDL_AUDIO_CONTROL_DIRECTORY \
-    OMARCHY_SDL_INPUT_DEVICE_NAME \
-    OMARCHY_SDL_OUTPUT_DEVICE_NAME \
     'HVF free-page backing replacement failed' \
-    guest_owner_uid \
-    guest_owner_gid; do
+    OMAKASEBSD_PRODUCT_ICON; do
     LC_ALL=C grep -aFq "$marker" "$qemu" || \
       die "relocated QEMU is missing the $marker integration hook"
   done

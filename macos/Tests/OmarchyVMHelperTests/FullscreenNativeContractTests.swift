@@ -83,54 +83,20 @@ struct FullscreenNativeContractTests {
         #expect(guardClause.lowerBound < eventConversion.lowerBound)
     }
 
-    @Test("Runtime build applies the tap recovery after the full grab patch")
-    func tapRecoveryIsBuilt() throws {
+    // Each patch edits code the one before it rewrites, so the order of the
+    // pinned patch list is part of the contract.
+    @Test("Runtime build applies full grab, tap recovery, host keys and media keys in order")
+    func keyPatchesAreBuiltInOrder() throws {
         let builder = try source(named: "build-qemu-gpu-runtime.sh")
-
-        #expect(builder.contains(
-            "reenable_patch=\"$native_dir/patches/qemu-cocoa-full-grab-reenable.patch\""
-        ))
-        #expect(builder.contains("verify_file_sha \"Try Omarchy Cocoa full-grab re-enable patch\""))
-
-        // It edits handleTapEvent after the full-grab patch rewrites it, so the
-        // order of the two patch invocations is part of the contract.
-        let fullGrab = try #require(
-            builder.range(of: "patch -d \"$source_dir\" -p1 -f -i \"$full_grab_patch\"")
-        )
-        let reenable = try #require(
-            builder.range(of: "patch -d \"$source_dir\" -p1 -f -i \"$reenable_patch\"")
-        )
-        #expect(fullGrab.lowerBound < reenable.lowerBound)
-    }
-
-    @Test("Runtime build applies the host-keys pass-through after the tap recovery")
-    func hostKeysAreBuilt() throws {
-        let builder = try source(named: "build-qemu-gpu-runtime.sh")
-        #expect(builder.contains(
-            "host_keys_patch=\"$native_dir/patches/qemu-cocoa-host-keys.patch\""
-        ))
-        let reenable = try #require(
-            builder.range(of: "patch -d \"$source_dir\" -p1 -f -i \"$reenable_patch\"")
-        )
-        let hostKeys = try #require(
-            builder.range(of: "patch -d \"$source_dir\" -p1 -f -i \"$host_keys_patch\"")
-        )
-        #expect(reenable.lowerBound < hostKeys.lowerBound)
-    }
-
-    @Test("Runtime build applies the media-keys patch after host-keys")
-    func mediaKeysAreBuilt() throws {
-        let builder = try source(named: "build-qemu-gpu-runtime.sh")
-        #expect(builder.contains(
-            "media_keys_patch=\"$native_dir/patches/qemu-cocoa-media-keys.patch\""
-        ))
-        let hostKeys = try #require(
-            builder.range(of: "patch -d \"$source_dir\" -p1 -f -i \"$host_keys_patch\"")
-        )
-        let mediaKeys = try #require(
-            builder.range(of: "patch -d \"$source_dir\" -p1 -f -i \"$media_keys_patch\"")
-        )
-        #expect(hostKeys.lowerBound < mediaKeys.lowerBound)
+        let order = try [
+            "qemu-cocoa-full-grab-focus.patch",
+            "qemu-cocoa-full-grab-reenable.patch",
+            "qemu-cocoa-host-keys.patch",
+            "qemu-cocoa-media-keys.patch",
+        ].map { name in
+            try #require(builder.range(of: "\n\(name) ")).lowerBound
+        }
+        #expect(order == order.sorted())
     }
 
     private func source(named relativePath: String) throws -> String {

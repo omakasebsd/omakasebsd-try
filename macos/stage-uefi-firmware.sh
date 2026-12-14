@@ -40,7 +40,7 @@ elif [[ -n $download_cache && -f $download_cache/$archive_name &&
         $(shasum -a 256 "$download_cache/$archive_name" | cut -d' ' -f1) == "$qemu_sha256" ]]; then
   cp "$download_cache/$archive_name" "$archive"
 else
-  curl -fsSL "https://gitlab.com/qemu-project/qemu/-/archive/$qemu_commit/$archive_name" -o "$archive"
+  curl -fsSL --user-agent curl/8 "https://gitlab.com/qemu-project/qemu/-/archive/$qemu_commit/$archive_name" -o "$archive"
 fi
 [[ $(shasum -a 256 "$archive" | cut -d' ' -f1) == "$qemu_sha256" ]] || die "the QEMU source archive does not match its pin"
 if [[ -n $download_cache && ! -f $download_cache/$archive_name ]]; then

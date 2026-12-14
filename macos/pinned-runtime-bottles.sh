@@ -13,8 +13,6 @@ readonly PINNED_GLIB_ROOT=glib/2.88.3
 readonly PINNED_PIXMAN_ROOT=pixman/0.46.4
 readonly PINNED_LIBSLIRP_ROOT=libslirp/4.9.7
 readonly PINNED_LIBUSB_ROOT=libusb/1.0.30
-readonly PINNED_SDL2_ROOT=sdl2-compat/2.32.70
-readonly PINNED_SDL3_ROOT=sdl3/3.4.14
 readonly PINNED_GETTEXT_ROOT=gettext/1.0
 readonly PINNED_PCRE2_ROOT=pcre2/10.47_1
 readonly PINNED_ZSTD_ROOT=zstd/1.5.7_1
@@ -25,8 +23,6 @@ readonly PINNED_GLIB_ARCHIVE=glib--2.88.3.arm64_sequoia.bottle.1.tar.gz
 readonly PINNED_PIXMAN_ARCHIVE=pixman--0.46.4.arm64_sequoia.bottle.1.tar.gz
 readonly PINNED_LIBSLIRP_ARCHIVE=libslirp--4.9.7.arm64_sequoia.bottle.tar.gz
 readonly PINNED_LIBUSB_ARCHIVE=libusb--1.0.30.arm64_sequoia.bottle.tar.gz
-readonly PINNED_SDL2_ARCHIVE=sdl2-compat--2.32.70.arm64_sequoia.bottle.tar.gz
-readonly PINNED_SDL3_ARCHIVE=sdl3--3.4.14.arm64_sequoia.bottle.tar.gz
 readonly PINNED_GETTEXT_ARCHIVE=gettext--1.0.arm64_sequoia.bottle.1.tar.gz
 readonly PINNED_PCRE2_ARCHIVE=pcre2--10.47_1.arm64_sequoia.bottle.tar.gz
 readonly PINNED_ZSTD_ARCHIVE=zstd--1.5.7_1.arm64_sequoia.bottle.tar.gz
@@ -39,8 +35,6 @@ glib	2.88.3	$PINNED_GLIB_ARCHIVE	$PINNED_GLIB_ROOT	ca168ac34920f6ee13187d8e88af7
 pixman	0.46.4	$PINNED_PIXMAN_ARCHIVE	$PINNED_PIXMAN_ROOT	86f5fc013d2b22bbe41c1c14661287bf8e8e4c3ac95cd05b08b886d24918fe34
 libslirp	4.9.7	$PINNED_LIBSLIRP_ARCHIVE	$PINNED_LIBSLIRP_ROOT	c42971e7df9e9a58df62547c10ce1621ec994db2fd274e21692680b11b538432
 libusb	1.0.30	$PINNED_LIBUSB_ARCHIVE	$PINNED_LIBUSB_ROOT	a8d271bd5d9e7065987960caa52a9130d7fe6321ff1bad751499e465d0413e38
-sdl2-compat	2.32.70	$PINNED_SDL2_ARCHIVE	$PINNED_SDL2_ROOT	b5da3b02dfd9a68368f62a317b29f845dad4f29e067fc4aa81a351ca527a82c3
-sdl3	3.4.14	$PINNED_SDL3_ARCHIVE	$PINNED_SDL3_ROOT	012d5bb068548cb42df1fd6ab231a8ef76e706a82822d84ed71a10be7f155263
 gettext	1.0	$PINNED_GETTEXT_ARCHIVE	$PINNED_GETTEXT_ROOT	dde3cd0db0d7549fadf762b901f8c548dae99e3c592a6e6d41f60e1436253e5e
 pcre2	10.47_1	$PINNED_PCRE2_ARCHIVE	$PINNED_PCRE2_ROOT	bef2e718b92e5e819a51723157e60eceb76acc4efb0894a10c315cd36abca13c
 zstd	1.5.7_1	$PINNED_ZSTD_ARCHIVE	$PINNED_ZSTD_ROOT	d72adf48460a8384b256f88061cd7b9df4977df7fa2e0794051d427db754a565
@@ -56,8 +50,6 @@ $PINNED_GLIB_ARCHIVE	$PINNED_GLIB_ROOT/lib/libglib-2.0.0.dylib	lib/libglib-2.0.0
 $PINNED_PIXMAN_ARCHIVE	$PINNED_PIXMAN_ROOT/lib/libpixman-1.0.dylib	lib/libpixman-1.0.dylib
 $PINNED_LIBSLIRP_ARCHIVE	$PINNED_LIBSLIRP_ROOT/lib/libslirp.0.dylib	lib/libslirp.0.dylib
 $PINNED_LIBUSB_ARCHIVE	$PINNED_LIBUSB_ROOT/lib/libusb-1.0.0.dylib	lib/libusb-1.0.0.dylib
-$PINNED_SDL2_ARCHIVE	$PINNED_SDL2_ROOT/lib/libSDL2-2.0.0.dylib	lib/libSDL2-2.0.0.dylib
-$PINNED_SDL3_ARCHIVE	$PINNED_SDL3_ROOT/lib/libSDL3.0.dylib	lib/libSDL3.dylib
 $PINNED_GETTEXT_ARCHIVE	$PINNED_GETTEXT_ROOT/lib/libintl.8.dylib	lib/libintl.8.dylib
 $PINNED_PCRE2_ARCHIVE	$PINNED_PCRE2_ROOT/lib/libpcre2-8.0.dylib	lib/libpcre2-8.0.dylib
 $PINNED_ZSTD_ARCHIVE	$PINNED_ZSTD_ROOT/bin/zstd	bin/zstd

@@ -260,13 +260,7 @@ struct QMPVMHostSleepControllerTests {
         #expect(patch.contains(
             "[menu addItem: [[[NSMenuItem alloc] initWithTitle: @\"Reset\""
         ))
-        #expect(build.contains(
-            "pause_ownership_patch=\"$native_dir/patches/" +
-            "qemu-cocoa-pause-ownership.patch\""
-        ))
-        #expect(build.contains(
-            "patch -d \"$source_dir\" -p1 -f -i \"$pause_ownership_patch\""
-        ))
+        #expect(build.contains("\nqemu-cocoa-pause-ownership.patch "))
     }
 
     @Test("negotiates capabilities and correlates stop and cont replies past events")

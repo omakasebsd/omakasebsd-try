@@ -6,15 +6,15 @@ usage() {
   cat <<'EOF'
 Usage: macos/build-qemu-gpu-runtime.sh [--archive-dir DIR]
 
-Build the pinned QEMU/VirGL source stack for macOS 15.0 with Try Omarchy's Cocoa identity,
-dynamic-display, immersive-mode, notch, pause-ownership, pinch-zoom, touch-scroll, multi-display, and ISO
-keyboard patches, then relocate, sign, validate, and
-atomically stage it at:
+Build the pinned, patched QEMU for macOS 15.0 with the Cocoa display
+(without OpenGL), then relocate, sign, validate, and atomically stage it at:
   macos/.build/qemu-gpu-runtime
 
-The build is Apple-Silicon/HVF-only. It enables Cocoa+VirGL, SLIRP user
-networking, SDL duplex audio, and virtio-9p folder sharing. All downloaded source archives and wheels are
-immutable and checksum-pinned; scratch sources are removed on every exit.
+The build is Apple-Silicon/HVF-only. It enables Cocoa, SLIRP user networking
+and libusb passthrough. It has no OpenGL, VirGL, audio or virtio-9p: the
+OpenBSD guest renders in software on bochs-display. All downloaded source
+archives and wheels are immutable and checksum-pinned; scratch sources are
+removed on every exit.
 
 Set OMARCHY_RUNTIME_BUILD_JOBS to a positive integer to bound compilation.
 With --archive-dir, reuse already-downloaded pinned archives from DIR. Every
@@ -54,52 +54,60 @@ while (($#)); do
 done
 
 native_dir=$(cd "$(dirname "$0")" && pwd -P)
-texture_patch="$native_dir/patches/qemu-texture-borrowing-11.1.patch"
-gpu_fix_patch="$native_dir/patches/qemu-gpu-spike-resolution-fix.patch"
-identity_patch="$native_dir/patches/qemu-cocoa-product-identity.patch"
-display_patch="$native_dir/patches/qemu-cocoa-dynamic-display.patch"
-immersive_patch="$native_dir/patches/qemu-cocoa-immersive-mode.patch"
-full_grab_patch="$native_dir/patches/qemu-cocoa-full-grab-focus.patch"
-reenable_patch="$native_dir/patches/qemu-cocoa-full-grab-reenable.patch"
-host_keys_patch="$native_dir/patches/qemu-cocoa-host-keys.patch"
-media_keys_patch="$native_dir/patches/qemu-cocoa-media-keys.patch"
-pause_ownership_patch="$native_dir/patches/qemu-cocoa-pause-ownership.patch"
-pinch_patch="$native_dir/patches/qemu-cocoa-pinch-zoom.patch"
-precise_scroll_patch="$native_dir/patches/qemu-cocoa-precise-scroll.patch"
-touch_scroll_patch="$native_dir/patches/qemu-cocoa-touch-scroll.patch"
-iso_swap_patch="$native_dir/patches/qemu-cocoa-iso-section-grave-swap.patch"
-injected_text_patch="$native_dir/patches/qemu-cocoa-injected-text.patch"
-command_chord_patch="$native_dir/patches/qemu-cocoa-command-chord-hold.patch"
-korean_caps_lock_patch="$native_dir/patches/qemu-cocoa-korean-caps-lock.patch"
-pointer_mapping_patch="$native_dir/patches/qemu-cocoa-pointer-mapping.patch"
-pointer_modifiers_patch="$native_dir/patches/qemu-cocoa-pointer-keeps-modifiers.patch"
-audio_device_patch="$native_dir/patches/qemu-sdl-audio-device-selection.patch"
-audio_recovery_patch="$native_dir/patches/qemu-hda-full-ring-recovery.patch"
-shared_folder_patch="$native_dir/patches/qemu-9p-guest-owner.patch"
-memory_reclaim_patch="$native_dir/patches/qemu-hvf-free-page-reclaim.patch"
-mapped_sections_patch="$native_dir/patches/qemu-hvf-mapped-sections.patch"
-strchrnul_patch="$native_dir/patches/qemu-darwin-strchrnul-compat.patch"
-usb_exact_bus_patch="$native_dir/patches/qemu-usb-host-exact-bus.patch"
-minimum_guest_size_patch="$native_dir/patches/qemu-cocoa-minimum-guest-size.patch"
-no_app_nap_patch="$native_dir/patches/qemu-cocoa-no-app-nap.patch"
-notch_patch="$native_dir/patches/qemu-cocoa-notch.patch"
-hda_no_catch_up_patch="$native_dir/patches/qemu-hda-no-catch-up.patch"
-audio_capture_thread_patch="$native_dir/patches/qemu-sdl-audio-capture-thread.patch"
-audio_playback_thread_patch="$native_dir/patches/qemu-sdl-audio-playback-thread.patch"
-main_loop_qos_patch="$native_dir/patches/qemu-darwin-main-loop-qos.patch"
-slirp_patch="$native_dir/patches/libslirp-darwin-icmp-matching.patch"
-udp_patch="$native_dir/patches/libslirp-ipv4-udp-translation.patch"
-close_patch="$native_dir/patches/libslirp-darwin-async-close.patch"
-fence_poll_patch="$native_dir/patches/qemu-darwin-gpu-fence-poll.patch"
-multi_display_patch="$native_dir/patches/qemu-cocoa-multi-display.patch"
-guest_layout_patch="$native_dir/patches/qemu-cocoa-guest-layout.patch"
-host_shortcuts_patch="$native_dir/patches/qemu-cocoa-host-shortcuts.patch"
-release_key_patch="$native_dir/patches/qemu-cocoa-release-key.patch"
-virgl_native_patch="$native_dir/patches/virgl-native-opengl.patch"
-virgl_upload_flush_patch="$native_dir/patches/virgl-ctx0-upload-flush.patch"
-virgl_core_profile_bit_patch="$native_dir/patches/virgl-core-profile-bit.patch"
+patch_dir="$native_dir/patches"
 prepare_runtime="$native_dir/prepare-qemu-gpu-runtime.sh"
 pinned_bottles="$native_dir/pinned-runtime-bottles.sh"
+scratch_parent="$native_dir/.build"
+
+# The Cocoa patches build on each other, so they stay in this order. The
+# texture-borrowing, GPU-resolution, multi-display and guest-layout patches
+# only carry GL and virtio-gpu code that this build compiles out; the later
+# Cocoa patches apply on top of them.
+qemu_patches() {
+  cat <<'EOF'
+qemu-texture-borrowing-11.1.patch b8e107ecd82813854bac7f6bb110722f52937d64b6f98611c4dd02842977fc2f
+qemu-gpu-spike-resolution-fix.patch b554e1ef9910d0891d69ee0fe84e479559c057dc28291e36e1524031808fc69f
+qemu-cocoa-product-identity.patch 85eaafda1d0f71b8cb8348cdc8135b42cd719b6e62847734b0004ca4b511df8d
+qemu-cocoa-dynamic-display.patch 1ce59350b6b8e6842bc0c9ca34c97f54cb75e85e2d7b35e5b483858654c4d693
+qemu-cocoa-immersive-mode.patch 2462463932f7db0d659f754f7f9c182884564dbcd7d4b8e523f1b57f0bd9fe5b
+qemu-cocoa-full-grab-focus.patch 4da9a9fd3017b2a9abcdacd449ad6907fd1cd415328598f3a35b895b15b0b072
+qemu-cocoa-full-grab-reenable.patch e331f329afd45d61b130037119bd4099e0f618b42313f0f712ca40ab251b3de7
+qemu-cocoa-host-keys.patch c069aeee434ad7e21862fd8ede341b622a5e0235a174c39e095ed5175c5fe921
+qemu-cocoa-media-keys.patch eb26c8ea01f8a7dcd1508e73a326aa6dcc440afae51e77e38acaf5c04ab2fecf
+qemu-cocoa-pause-ownership.patch 1a5729b36eb3e437395d41883a10c3c652df71d289d5df84d95aebd49c78a8f0
+qemu-darwin-strchrnul-compat.patch ec1048dd0e8ebe53bf7e8a3bca9bf2f5f4336cd607d4cd077437470e9a32094a
+qemu-hvf-free-page-reclaim.patch 5d422130996b99145d017d4429df660a07c757388ef7d52cba389766c18b0acf
+qemu-hvf-mapped-sections.patch 2991378d565faeaf114bb5948bfa9ad05c39b078e4e1f4c2a674c3283800fab0
+qemu-cocoa-pinch-zoom.patch 618c17eef1c2ab97d48ed82b58d9fa2b727ea3f26a0d30225199ac97985a9f06
+qemu-cocoa-precise-scroll.patch 54252b3b19358aa7e2c75d5f50775a7f488ef2d8b4db8723ba4768b56316a78f
+qemu-cocoa-iso-section-grave-swap.patch 57f33a5fb08fb90a7813b13bb7037a13198e4d7db230085b1faa28b284cf2387
+qemu-cocoa-injected-text.patch 18d64d52f715d0cf1b2b6d1761059371e1859ee61faf3cc4800e2effc1ed4dd1
+qemu-usb-host-exact-bus.patch 5e39159171295c566d014a1ef2744130f80fa02b742c349fa47373b00ae697ec
+qemu-cocoa-minimum-guest-size.patch f01e20999bf87821639c93f3489eb093b292c48b107a14ba4fbdad5cbf5840a5
+qemu-cocoa-no-app-nap.patch af5f7c5c04da1293dcfcd752c60bfd258357bd72427492ea81c834ededa39967
+qemu-darwin-main-loop-qos.patch a8e7dbdf602b9451123fe55a6a714c816dbcc5c94811d85dbbaedda473647e49
+qemu-cocoa-notch.patch 6b66cd1110dd497db93163ac888d8fbf0cf34d517ea0f1022c99d0629bc3c52f
+qemu-cocoa-command-chord-hold.patch d2a6cc3827ddac15f5baa063b36ab857b9571221ca1ce4ef25896cae914ff9f6
+qemu-cocoa-touch-scroll.patch e4aa6c3661ee9265724a6236153630ed3870ef5e6f21e5cfe7af3023b6c870e4
+qemu-cocoa-korean-caps-lock.patch 2de69757123f964dcd9a2ebda8de29ac9218f9638e2e30b73a740a6de0b6a355
+qemu-cocoa-pointer-mapping.patch 1c6980ae5f57b23214cfce48780ffef12d18404790ab293307b3ca888ed04547
+qemu-cocoa-pointer-keeps-modifiers.patch 26da2f6937cd36f79cb2b94ef273009cce95140a1fd825917ac57b98ea13edec
+qemu-cocoa-multi-display.patch 9cf821bbc00ee9ae94c67e68bd5b6bd50b8448c83e67ca3d1840987e09bb06e5
+qemu-cocoa-guest-layout.patch db7a452e8c473ddd9885c892acd995dac790bea7af5f826cfa613d88cc5ab295
+qemu-cocoa-host-shortcuts.patch 4b86b2a182595c7d8d3722d008f4cf823ddcab0688f28640a4c6592e574894f7
+qemu-cocoa-release-key.patch d82f09081a86a4cc653db64bc50be5554576b92c77ff22bccae5b95e1498b16d
+qemu-cocoa-without-opengl.patch 1b8e6dea966819eaa8a00f7c557630f91cee22dce5ff7b82dfbe0bdf3d07caf2
+qemu-omakasebsd-identity.patch b0b8d81bccf66a2e5b7fc0afd2a9aedac5fb88ba4ce0831b6a59a9c827fc44d7
+EOF
+}
+
+slirp_patches() {
+  cat <<'EOF'
+libslirp-darwin-icmp-matching.patch 6f950af012259578bbabef29531cfded3e2426314519509e6902e24531289a0e
+libslirp-ipv4-udp-translation.patch 0a9fc08ad2da35009ba2ff5447b00dadf02f18b17941509c6b2b96e73acda4bc
+libslirp-darwin-async-close.patch f9e456afb54f50dbc5dafe5d5215b4e5848b8fab70eacab1e1931f7de39951b1
+EOF
+}
 
 qemu_commit=c3d48b7d1e89604920e5b81b91140c2ad39a1943
 qemu_root="qemu-$qemu_commit"
@@ -107,50 +115,6 @@ qemu_archive_name="$qemu_root.tar.gz"
 qemu_url="https://gitlab.com/qemu-project/qemu/-/archive/$qemu_commit/$qemu_archive_name"
 qemu_sha256=7563781d7dec46f11509801e027f852597235d29ca7afa44a07ed9d8b108b8cd
 
-texture_patch_sha256=b8e107ecd82813854bac7f6bb110722f52937d64b6f98611c4dd02842977fc2f
-gpu_fix_patch_sha256=b554e1ef9910d0891d69ee0fe84e479559c057dc28291e36e1524031808fc69f
-identity_patch_sha256=85eaafda1d0f71b8cb8348cdc8135b42cd719b6e62847734b0004ca4b511df8d
-display_patch_sha256=1ce59350b6b8e6842bc0c9ca34c97f54cb75e85e2d7b35e5b483858654c4d693
-immersive_patch_sha256=2462463932f7db0d659f754f7f9c182884564dbcd7d4b8e523f1b57f0bd9fe5b
-full_grab_patch_sha256=4da9a9fd3017b2a9abcdacd449ad6907fd1cd415328598f3a35b895b15b0b072
-reenable_patch_sha256=e331f329afd45d61b130037119bd4099e0f618b42313f0f712ca40ab251b3de7
-host_keys_patch_sha256=c069aeee434ad7e21862fd8ede341b622a5e0235a174c39e095ed5175c5fe921
-media_keys_patch_sha256=eb26c8ea01f8a7dcd1508e73a326aa6dcc440afae51e77e38acaf5c04ab2fecf
-pause_ownership_patch_sha256=1a5729b36eb3e437395d41883a10c3c652df71d289d5df84d95aebd49c78a8f0
-pinch_patch_sha256=618c17eef1c2ab97d48ed82b58d9fa2b727ea3f26a0d30225199ac97985a9f06
-precise_scroll_patch_sha256=54252b3b19358aa7e2c75d5f50775a7f488ef2d8b4db8723ba4768b56316a78f
-touch_scroll_patch_sha256=e4aa6c3661ee9265724a6236153630ed3870ef5e6f21e5cfe7af3023b6c870e4
-iso_swap_patch_sha256=57f33a5fb08fb90a7813b13bb7037a13198e4d7db230085b1faa28b284cf2387
-injected_text_patch_sha256=18d64d52f715d0cf1b2b6d1761059371e1859ee61faf3cc4800e2effc1ed4dd1
-command_chord_patch_sha256=d2a6cc3827ddac15f5baa063b36ab857b9571221ca1ce4ef25896cae914ff9f6
-korean_caps_lock_patch_sha256=2de69757123f964dcd9a2ebda8de29ac9218f9638e2e30b73a740a6de0b6a355
-pointer_mapping_patch_sha256=1c6980ae5f57b23214cfce48780ffef12d18404790ab293307b3ca888ed04547
-pointer_modifiers_patch_sha256=26da2f6937cd36f79cb2b94ef273009cce95140a1fd825917ac57b98ea13edec
-audio_device_patch_sha256=03aca71c26163c337338cc3b2013c35430690fc0e8b66c5ce92a42f59a9b3334
-audio_recovery_patch_sha256=d1e93fd303777f424d7b11522fcf44bf726058901e85de3920c33e9083f301ea
-shared_folder_patch_sha256=41247692501655393ae3a40f56915472ab29b6e89c5173e33db1f62cca56632f
-memory_reclaim_patch_sha256=5d422130996b99145d017d4429df660a07c757388ef7d52cba389766c18b0acf
-mapped_sections_patch_sha256=2991378d565faeaf114bb5948bfa9ad05c39b078e4e1f4c2a674c3283800fab0
-fence_poll_patch_sha256=1ac407bdb617dfc52d004d0ebd0d07641d920f7d3a9756223c6426a207fb1499
-virgl_native_patch_sha256=692ed73cf88780b4c0e04c56e3cfb21cec761768dea909d755624e07d82fc60c
-virgl_upload_flush_patch_sha256=e5de1617bfeeb2e0ea0fa5cc5c4192f34c896c86efc51e0f68cfa14057afcac0
-virgl_core_profile_bit_patch_sha256=4a701285eaa7c1139167369bd9574d8cbb9ed477c165ec420d5f431f03dc672d
-strchrnul_patch_sha256=ec1048dd0e8ebe53bf7e8a3bca9bf2f5f4336cd607d4cd077437470e9a32094a
-usb_exact_bus_patch_sha256=5e39159171295c566d014a1ef2744130f80fa02b742c349fa47373b00ae697ec
-minimum_guest_size_patch_sha256=f01e20999bf87821639c93f3489eb093b292c48b107a14ba4fbdad5cbf5840a5
-no_app_nap_patch_sha256=af5f7c5c04da1293dcfcd752c60bfd258357bd72427492ea81c834ededa39967
-notch_patch_sha256=6b66cd1110dd497db93163ac888d8fbf0cf34d517ea0f1022c99d0629bc3c52f
-hda_no_catch_up_patch_sha256=01c72ca75e8ce8f3eb21541468e87ee29b96488bd4579c14a93836f6cf056a43
-audio_capture_thread_patch_sha256=1e8c71480829985091a583cba2da7eb4cb5137e21632a5f20811d40c0080d3ce
-audio_playback_thread_patch_sha256=66792195f69c517854970688172b7cc87bc6cfb0f4ad13334ec274db12eac473
-multi_display_patch_sha256=9cf821bbc00ee9ae94c67e68bd5b6bd50b8448c83e67ca3d1840987e09bb06e5
-guest_layout_patch_sha256=db7a452e8c473ddd9885c892acd995dac790bea7af5f826cfa613d88cc5ab295
-host_shortcuts_patch_sha256=4b86b2a182595c7d8d3722d008f4cf823ddcab0688f28640a4c6592e574894f7
-release_key_patch_sha256=d82f09081a86a4cc653db64bc50be5554576b92c77ff22bccae5b95e1498b16d
-main_loop_qos_patch_sha256=a8e7dbdf602b9451123fe55a6a714c816dbcc5c94811d85dbbaedda473647e49
-udp_patch_sha256=0a9fc08ad2da35009ba2ff5447b00dadf02f18b17941509c6b2b96e73acda4bc
-slirp_patch_sha256=6f950af012259578bbabef29531cfded3e2426314519509e6902e24531289a0e
-close_patch_sha256=f9e456afb54f50dbc5dafe5d5215b4e5848b8fab70eacab1e1931f7de39951b1
 # Pin the commit behind v4.9.7 so a moved tag cannot change the source archive.
 slirp_commit=ce12dcddf710a71dc0de6450ec95edbadf8e9f66
 slirp_source_root="libslirp-$slirp_commit"
@@ -169,10 +133,12 @@ keycodemap_archive_name="$keycodemap_root.tar.gz"
 keycodemap_url="https://gitlab.com/qemu-project/keycodemapdb/-/archive/$keycodemap_commit/$keycodemap_archive_name"
 keycodemap_sha256=d014b53382dbb17b8196ad12f50de7f20d0ef1b9f7d54b0be51a6cbb14209195
 
+# git.kernel.org refuses scripted snapshot downloads; GitHub's mirror serves
+# the byte-identical archive for the same commit.
 dtc_commit=b6910bec11614980a21e46fbccc35934b671bd81
 dtc_root="dtc-$dtc_commit"
 dtc_archive_name="$dtc_root.tar.gz"
-dtc_url="https://git.kernel.org/pub/scm/utils/dtc/dtc.git/snapshot/$dtc_archive_name"
+dtc_url="https://codeload.github.com/dgibson/dtc/tar.gz/$dtc_commit"
 dtc_sha256=e115f987eec23a1ba25150a46ced1675de3716072d3b4905afb3a9cda0f007c7
 
 ninja_version=1.13.0
@@ -180,7 +146,6 @@ ninja_archive_name=ninja-1.13.0-py3-none-macosx_10_9_universal2.whl
 ninja_url="https://files.pythonhosted.org/packages/3c/74/d02409ed2aa865e051b7edda22ad416a39d81a84980f544f8de717cab133/$ninja_archive_name"
 ninja_sha256=fa2a8bfc62e31b08f83127d1613d10821775a0eb334197154c4d6067b7068ff1
 
-virgl_version=1.0.42
 setuptools_archive_name=setuptools-84.0.0-py3-none-any.whl
 setuptools_url="https://files.pythonhosted.org/packages/95/9c/c510029fc6ef33a6275cd2c5d3cecd6613dfd6aa401d57c54f1c18852ccf/$setuptools_archive_name"
 setuptools_sha256=51a52592b3b99e102b609654876bd65f19f999935166d1352678931132b0c670
@@ -198,35 +163,6 @@ wheel_sha256=3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab
 pip_archive_name=pip-26.2.1-py3-none-any.whl
 pip_url="https://files.pythonhosted.org/packages/f3/6e/1736e5b4ae2b778ef2f81c47d797de9f891d4d8acb047a24ca37a60294dd/$pip_archive_name"
 pip_sha256=71138adf1f4ca900cdb7d289c21b7494329f2332b6d85f0e1c42108c0384ed3e
-
-# Build the same renderer and patches as the 1.0.42 bottle, targeting 15.0.
-# The published bottle targets Tahoe; lowering only QEMU's target is insufficient.
-# Pin the commit behind 1.3.0, keeping the renderer source independent of its tag.
-virgl_commit=ca50e008863837e094747a69974dde3ae148aeaa
-virgl_source_root="virglrenderer-$virgl_commit"
-virgl_archive_name="$virgl_source_root.tar.gz"
-virgl_url="https://gitlab.freedesktop.org/virgl/virglrenderer/-/archive/$virgl_commit/$virgl_archive_name"
-virgl_sha256=e7c512469a207444103ead88a8992a7077173e21771623845d4567f8128b5dc1
-# The tap's v1.0.42 tag moves when its CI changes, so pin the commit.
-virgl_tap_commit=e7daef144d249a38d6206153e6146539f893eae2
-virgl_tap_root="homebrew-virglrenderer-$virgl_tap_commit"
-virgl_tap_archive_name="$virgl_tap_root.tar.gz"
-virgl_tap_url="https://codeload.github.com/startergo/homebrew-virglrenderer/tar.gz/$virgl_tap_commit"
-virgl_tap_sha256=6954b95a223b31dad4a08583f2d0d17c5e8daa87ff3be43ba84aee6c359d8ea2
-pyyaml_root=pyyaml-6.0.3
-pyyaml_archive_name="$pyyaml_root.tar.gz"
-pyyaml_url="https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/$pyyaml_archive_name"
-pyyaml_sha256=d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f
-
-angle_version=1.0.16
-angle_archive_name=angle-1.0.16.arm64_sequoia.bottle.tar.gz
-angle_url="https://github.com/startergo/homebrew-angle/releases/download/v1.0.16/$angle_archive_name"
-angle_sha256=29fe2175b157a65f12879f9a12b5c8f94d0a76fafdf41ff009a2fdb4e9df525c
-
-epoxy_version=1.0.5
-epoxy_archive_name=libepoxy-1.0.5.arm64_sequoia.bottle.tar.gz
-epoxy_url="https://github.com/startergo/homebrew-libepoxy/releases/download/v1.0.5/$epoxy_archive_name"
-epoxy_sha256=109384a1d37edf207a9b9f3d8950710c00767635b3c7ff295e3af83611876ef2
 
 die() {
   echo "qemu-source-build: $*" >&2
@@ -248,78 +184,15 @@ for tool in awk bash chmod curl ditto file grep install mkdir mktemp patch \
   pkg-config python3 rm sed shasum sw_vers tar uname; do
   command -v "$tool" >/dev/null 2>&1 || die "required tool is unavailable: $tool"
 done
+for tool in /usr/bin/ar /usr/bin/ranlib; do
+  [[ -x $tool ]] || die "required tool is unavailable: $tool"
+done
 
 [[ $(uname -s) == Darwin ]] || die "this source build requires macOS"
 [[ $(uname -m) == arm64 ]] || die "this source build requires Apple Silicon (arm64)"
 macos_major=$(sw_vers -productVersion | awk -F. '{ print $1 }')
 [[ $macos_major =~ ^[0-9]+$ ]] || die "could not determine the macOS version"
-((macos_major >= 15)) || die "the pinned GPU bottles require macOS 15 or newer"
-[[ -f $identity_patch && ! -L $identity_patch ]] || \
-  die "missing Cocoa product-identity patch: $identity_patch"
-[[ -f $display_patch && ! -L $display_patch ]] || \
-  die "missing dynamic-display patch: $display_patch"
-[[ -f $immersive_patch && ! -L $immersive_patch ]] || \
-  die "missing immersive-mode patch: $immersive_patch"
-[[ -f $full_grab_patch && ! -L $full_grab_patch ]] || \
-  die "missing Cocoa full-grab patch: $full_grab_patch"
-[[ -f $reenable_patch && ! -L $reenable_patch ]] || \
-  die "missing Cocoa full-grab re-enable patch: $reenable_patch"
-[[ -f $host_keys_patch && ! -L $host_keys_patch ]] || \
-  die "missing Cocoa host-keys patch: $host_keys_patch"
-[[ -f $media_keys_patch && ! -L $media_keys_patch ]] || \
-  die "missing Cocoa media-keys patch: $media_keys_patch"
-[[ -f $pause_ownership_patch && ! -L $pause_ownership_patch ]] || \
-  die "missing Cocoa pause-ownership patch: $pause_ownership_patch"
-[[ -f $pinch_patch && ! -L $pinch_patch ]] || \
-  die "missing Cocoa pinch-zoom patch: $pinch_patch"
-[[ -f $precise_scroll_patch && ! -L $precise_scroll_patch ]] || \
-  die "missing Cocoa precise-scroll patch: $precise_scroll_patch"
-[[ -f $touch_scroll_patch && ! -L $touch_scroll_patch ]] || \
-  die "missing Cocoa touch-scroll patch: $touch_scroll_patch"
-[[ -f $iso_swap_patch && ! -L $iso_swap_patch ]] || \
-  die "missing Cocoa ISO Section/Grave swap patch: $iso_swap_patch"
-[[ -f $korean_caps_lock_patch && ! -L $korean_caps_lock_patch ]] || \
-  die "missing Cocoa Korean Caps Lock patch: $korean_caps_lock_patch"
-[[ -f $pointer_mapping_patch && ! -L $pointer_mapping_patch ]] || \
-  die "missing Cocoa pointer-mapping patch: $pointer_mapping_patch"
-[[ -f $pointer_modifiers_patch && ! -L $pointer_modifiers_patch ]] || \
-  die "missing Cocoa pointer modifier patch: $pointer_modifiers_patch"
-[[ -f $audio_device_patch && ! -L $audio_device_patch ]] || \
-  die "missing SDL audio-device patch: $audio_device_patch"
-[[ -f $texture_patch && ! -L $texture_patch ]] || \
-  die "missing texture-borrowing patch: $texture_patch"
-[[ -f $shared_folder_patch && ! -L $shared_folder_patch ]] || \
-  die "missing 9p shared-folder patch: $shared_folder_patch"
-[[ -f $memory_reclaim_patch && ! -L $memory_reclaim_patch ]] || \
-  die "missing HVF free-page reclaim patch: $memory_reclaim_patch"
-[[ -f $mapped_sections_patch && ! -L $mapped_sections_patch ]] || \
-  die "missing HVF mapped-sections patch: $mapped_sections_patch"
-[[ -f $strchrnul_patch && ! -L $strchrnul_patch ]] || \
-  die "missing Darwin strchrnul compatibility patch: $strchrnul_patch"
-[[ -f $usb_exact_bus_patch && ! -L $usb_exact_bus_patch ]] || \
-  die "missing USB exact-bus patch: $usb_exact_bus_patch"
-[[ -f $minimum_guest_size_patch && ! -L $minimum_guest_size_patch ]] || \
-  die "missing Cocoa minimum guest size patch: $minimum_guest_size_patch"
-[[ -f $no_app_nap_patch && ! -L $no_app_nap_patch ]] || \
-  die "missing Cocoa App Nap patch: $no_app_nap_patch"
-[[ -f $notch_patch && ! -L $notch_patch ]] || \
-  die "missing Cocoa notch patch: $notch_patch"
-[[ -f $hda_no_catch_up_patch && ! -L $hda_no_catch_up_patch ]] || \
-  die "missing HDA no-catch-up pacing patch: $hda_no_catch_up_patch"
-[[ -f $audio_capture_thread_patch && ! -L $audio_capture_thread_patch ]] || \
-  die "missing SDL audio capture-thread patch: $audio_capture_thread_patch"
-[[ -f $audio_playback_thread_patch && ! -L $audio_playback_thread_patch ]] || \
-  die "missing SDL audio playback-thread patch: $audio_playback_thread_patch"
-[[ -f $main_loop_qos_patch && ! -L $main_loop_qos_patch ]] || \
-  die "missing Darwin main-loop QoS patch: $main_loop_qos_patch"
-[[ -f $multi_display_patch && ! -L $multi_display_patch ]] || \
-  die "missing Cocoa multi-display patch: $multi_display_patch"
-[[ -f $guest_layout_patch && ! -L $guest_layout_patch ]] || \
-  die "missing Cocoa guest-layout patch: $guest_layout_patch"
-[[ -f $host_shortcuts_patch && ! -L $host_shortcuts_patch ]] || \
-  die "missing Cocoa host-shortcuts patch: $host_shortcuts_patch"
-[[ -f $release_key_patch && ! -L $release_key_patch ]] || \
-  die "missing Cocoa release-key patch: $release_key_patch"
+((macos_major >= 15)) || die "the pinned bottles require macOS 15 or newer"
 [[ -x $prepare_runtime && ! -L $prepare_runtime ]] || \
   die "missing runtime preparation script: $prepare_runtime"
 if [[ -n $archive_cache ]]; then
@@ -332,7 +205,7 @@ work_dir=
 remove_work_dir() {
   local path=$1
   [[ -n $path && ( -e $path || -L $path ) ]] || return 0
-  [[ $path == /private/tmp/omarchy-qemu-source-build.* ]] || \
+  [[ $path == "$scratch_parent"/qemu-source-build.* ]] || \
     die "refusing to remove unexpected scratch path: $path"
   rm -rf -- "$path"
 }
@@ -349,7 +222,8 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-work_dir=$(mktemp -d /private/tmp/omarchy-qemu-source-build.XXXXXX)
+mkdir -p "$scratch_parent"
+work_dir=$(mktemp -d "$scratch_parent/qemu-source-build.XXXXXX")
 archive_dir="$work_dir/archives"
 listing_dir="$work_dir/listings"
 source_parent="$work_dir/source"
@@ -369,7 +243,8 @@ download_and_verify() {
     return
   fi
   log "Downloading $label"
-  curl --fail --location --silent --show-error \
+  # GitLab refuses some curl versions' default User-Agent.
+  curl --fail --location --silent --show-error --user-agent curl/8 \
     --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors --connect-timeout 20 \
     --output "$output" "$url"
   actual_sha=$(shasum -a 256 "$output" | awk '{ print $1 }')
@@ -407,10 +282,22 @@ verify_file_sha() {
   local expected=$3
   local actual
 
+  [[ -f $path && ! -L $path ]] || die "missing $label: $path"
   actual=$(shasum -a 256 "$path" | awk '{ print $1 }') || \
     die "could not hash $label"
   [[ $actual == "$expected" ]] || \
     die "$label checksum mismatch: expected $expected, got $actual"
+}
+
+apply_pinned_patches() {
+  local target=$1
+  local name
+  local sha
+
+  while read -r name sha; do
+    verify_file_sha "$name" "$patch_dir/$name" "$sha"
+    patch -d "$target" -p1 -f -s -i "$patch_dir/$name" || die "$name does not apply"
+  done
 }
 
 validate_tar_root() {
@@ -440,11 +327,6 @@ qemu_archive="$archive_dir/$qemu_archive_name"
 keycodemap_archive="$archive_dir/$keycodemap_archive_name"
 dtc_archive="$archive_dir/$dtc_archive_name"
 ninja_archive="$archive_dir/$ninja_archive_name"
-virgl_archive="$archive_dir/$virgl_archive_name"
-virgl_tap_archive="$archive_dir/$virgl_tap_archive_name"
-pyyaml_archive="$archive_dir/$pyyaml_archive_name"
-angle_archive="$archive_dir/$angle_archive_name"
-epoxy_archive="$archive_dir/$epoxy_archive_name"
 setuptools_archive="$archive_dir/$setuptools_archive_name"
 wheel_archive="$archive_dir/$wheel_archive_name"
 packaging_archive="$archive_dir/$packaging_archive_name"
@@ -456,11 +338,6 @@ obtain_and_verify "QEMU $qemu_commit" "$qemu_url" "$qemu_sha256" "$qemu_archive"
 obtain_and_verify "keycodemapdb $keycodemap_commit" "$keycodemap_url" "$keycodemap_sha256" "$keycodemap_archive"
 obtain_and_verify "dtc $dtc_commit" "$dtc_url" "$dtc_sha256" "$dtc_archive"
 obtain_and_verify "Ninja $ninja_version" "$ninja_url" "$ninja_sha256" "$ninja_archive"
-obtain_and_verify "virglrenderer source" "$virgl_url" "$virgl_sha256" "$virgl_archive"
-obtain_and_verify "virglrenderer patches and regression tests" "$virgl_tap_url" "$virgl_tap_sha256" "$virgl_tap_archive"
-obtain_and_verify "PyYAML source" "$pyyaml_url" "$pyyaml_sha256" "$pyyaml_archive"
-obtain_and_verify "ANGLE $angle_version" "$angle_url" "$angle_sha256" "$angle_archive"
-obtain_and_verify "libepoxy $epoxy_version" "$epoxy_url" "$epoxy_sha256" "$epoxy_archive"
 while IFS=$'\t' read -r formula version archive_name archive_root archive_sha; do
   pinned_bottle_obtain \
     "$formula" "$formula $version" "$archive_sha" \
@@ -477,31 +354,14 @@ obtain_and_verify "pip" "$pip_url" "$pip_sha256" "$pip_archive"
 validate_tar_root "QEMU $qemu_commit" "$qemu_archive" "$qemu_root" "$listing_dir/qemu.txt"
 validate_tar_root "keycodemapdb" "$keycodemap_archive" "$keycodemap_root" "$listing_dir/keycodemapdb.txt"
 validate_tar_root "dtc" "$dtc_archive" "$dtc_root" "$listing_dir/dtc.txt"
-validate_tar_root "virglrenderer" "$virgl_archive" "$virgl_source_root" "$listing_dir/virglrenderer.txt"
-validate_tar_root "virglrenderer patches" "$virgl_tap_archive" "$virgl_tap_root" "$listing_dir/virgl-tap.txt"
-validate_tar_root "PyYAML" "$pyyaml_archive" "$pyyaml_root" "$listing_dir/pyyaml.txt"
-validate_tar_root "ANGLE" "$angle_archive" "angle/$angle_version" "$listing_dir/angle.txt"
-validate_tar_root "libepoxy" "$epoxy_archive" "libepoxy/$epoxy_version" "$listing_dir/libepoxy.txt"
-
 validate_tar_root "libslirp source" "$slirp_archive" "$slirp_source_root" "$listing_dir/slirp.txt"
 validate_tar_root "Meson" "$meson_archive" "$meson_root" "$listing_dir/meson.txt"
+
 tar -xzf "$slirp_archive" -C "$source_parent"
 tar -xzf "$meson_archive" -C "$tool_root"
-verify_file_sha "Darwin ICMP reply matching patch" "$slirp_patch" "$slirp_patch_sha256"
-patch -d "$source_parent/$slirp_source_root" -p1 -f -i "$slirp_patch"
-verify_file_sha "IPv4 UDP reply translation patch" "$udp_patch" "$udp_patch_sha256"
-patch -d "$source_parent/$slirp_source_root" -p1 -f -i "$udp_patch"
-verify_file_sha "Darwin asynchronous TCP close patch" "$close_patch" "$close_patch_sha256"
-patch -d "$source_parent/$slirp_source_root" -p1 -f -i "$close_patch"
+log "Applying the libslirp patches"
+slirp_patches | apply_pinned_patches "$source_parent/$slirp_source_root"
 tar -xzf "$qemu_archive" -C "$source_parent"
-tar -xzf "$virgl_archive" -C "$source_parent"
-tar -xzf "$virgl_tap_archive" -C "$source_parent"
-tar -xzf "$pyyaml_archive" -C "$tool_root"
-# Use the pinned pure-Python YAML implementation for generated Gallium tables.
-export PYTHONPATH="$tool_root/$pyyaml_root/lib"
-export PYTHONNOUSERSITE=1
-tar -xzf "$angle_archive" -C "$dependency_root"
-tar -xzf "$epoxy_archive" -C "$dependency_root"
 while IFS=$'\t' read -r formula version archive_name archive_root archive_sha; do
   tar -xzf "$archive_dir/$archive_name" -C "$dependency_root"
 done < <(pinned_core_bottle_manifest)
@@ -517,149 +377,26 @@ mkdir -p "$source_dir/subprojects/keycodemapdb" "$source_dir/subprojects/dtc"
 tar -xzf "$keycodemap_archive" -C "$source_dir/subprojects/keycodemapdb" --strip-components=1
 tar -xzf "$dtc_archive" -C "$source_dir/subprojects/dtc" --strip-components=1
 
-verify_file_sha "Try Omarchy texture-borrowing patch" "$texture_patch" "$texture_patch_sha256"
-verify_file_sha "Try Omarchy GPU-resolution patch" "$gpu_fix_patch" "$gpu_fix_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa product-identity patch" \
-  "$identity_patch" "$identity_patch_sha256"
-verify_file_sha "Try Omarchy dynamic-display patch" "$display_patch" "$display_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa immersive-mode patch" \
-  "$immersive_patch" "$immersive_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa full-grab patch" \
-  "$full_grab_patch" "$full_grab_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa full-grab re-enable patch" \
-  "$reenable_patch" "$reenable_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa host-keys patch" \
-  "$host_keys_patch" "$host_keys_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa media-keys patch" \
-  "$media_keys_patch" "$media_keys_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa pause-ownership patch" \
-  "$pause_ownership_patch" "$pause_ownership_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa pinch-zoom patch" \
-  "$pinch_patch" "$pinch_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa precise-scroll patch" \
-  "$precise_scroll_patch" "$precise_scroll_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa touch-scroll patch" \
-  "$touch_scroll_patch" "$touch_scroll_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa ISO Section/Grave swap patch" \
-  "$iso_swap_patch" "$iso_swap_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa injected-text patch" \
-  "$injected_text_patch" "$injected_text_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa Command-chord patch" \
-  "$command_chord_patch" "$command_chord_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa Korean Caps Lock patch" \
-  "$korean_caps_lock_patch" "$korean_caps_lock_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa pointer-mapping patch" \
-  "$pointer_mapping_patch" "$pointer_mapping_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa pointer modifier patch" \
-  "$pointer_modifiers_patch" "$pointer_modifiers_patch_sha256"
-verify_file_sha "Try Omarchy SDL audio-device patch" \
-  "$audio_device_patch" "$audio_device_patch_sha256"
-verify_file_sha "Try Omarchy 9p shared-folder patch" \
-  "$shared_folder_patch" "$shared_folder_patch_sha256"
-verify_file_sha "Try Omarchy HVF free-page reclaim patch" \
-  "$memory_reclaim_patch" "$memory_reclaim_patch_sha256"
-verify_file_sha "Try Omarchy HVF mapped-sections patch" \
-  "$mapped_sections_patch" "$mapped_sections_patch_sha256"
-verify_file_sha "Try Omarchy Darwin GPU fence polling patch" \
-  "$fence_poll_patch" "$fence_poll_patch_sha256"
-verify_file_sha "Try Omarchy Darwin strchrnul compatibility patch" \
-  "$strchrnul_patch" "$strchrnul_patch_sha256"
-verify_file_sha "Try Omarchy USB exact-bus patch" \
-  "$usb_exact_bus_patch" "$usb_exact_bus_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa minimum guest size patch" \
-  "$minimum_guest_size_patch" "$minimum_guest_size_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa App Nap patch" \
-  "$no_app_nap_patch" "$no_app_nap_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa notch patch" \
-  "$notch_patch" "$notch_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa multi-display patch" \
-  "$multi_display_patch" "$multi_display_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa guest-layout patch" \
-  "$guest_layout_patch" "$guest_layout_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa host-shortcuts patch" \
-  "$host_shortcuts_patch" "$host_shortcuts_patch_sha256"
-verify_file_sha "Try Omarchy Cocoa release-key patch" \
-  "$release_key_patch" "$release_key_patch_sha256"
-verify_file_sha "Try Omarchy HDA no-catch-up pacing patch" \
-  "$hda_no_catch_up_patch" "$hda_no_catch_up_patch_sha256"
-verify_file_sha "Try Omarchy SDL audio capture-thread patch" \
-  "$audio_capture_thread_patch" "$audio_capture_thread_patch_sha256"
-verify_file_sha "Try Omarchy SDL audio playback-thread patch" \
-  "$audio_playback_thread_patch" "$audio_playback_thread_patch_sha256"
-verify_file_sha "Try Omarchy Darwin main-loop QoS patch" \
-  "$main_loop_qos_patch" "$main_loop_qos_patch_sha256"
+log "Applying the QEMU patches"
+qemu_patches | apply_pinned_patches "$source_dir"
 
-log "Applying the exact render, identity, display, immersive, pause-ownership, audio, folder, Darwin compatibility, memory reclaim, pinch, precise-scroll, ISO keyboard, USB exact-bus, minimum guest size, App Nap, audio pacing and threading, main-loop QoS, notch, Command-chord, touch-scroll, Korean Caps Lock, pointer modifier, multi-display, guest-layout, host-shortcuts, and release-key patches"
-patch -d "$source_dir" -p1 -f -i "$texture_patch"
-patch -d "$source_dir" -p1 -f -i "$gpu_fix_patch"
-patch -d "$source_dir" -p1 -f -i "$identity_patch"
-patch -d "$source_dir" -p1 -f -i "$display_patch"
-patch -d "$source_dir" -p1 -f -i "$immersive_patch"
-patch -d "$source_dir" -p1 -f -i "$full_grab_patch"
-patch -d "$source_dir" -p1 -f -i "$reenable_patch"
-patch -d "$source_dir" -p1 -f -i "$host_keys_patch"
-patch -d "$source_dir" -p1 -f -i "$media_keys_patch"
-patch -d "$source_dir" -p1 -f -i "$pause_ownership_patch"
-verify_file_sha "Try Omarchy HDA full-ring recovery patch" \
-  "$audio_recovery_patch" "$audio_recovery_patch_sha256"
-patch -d "$source_dir" -p1 -f -i "$audio_device_patch"
-patch -d "$source_dir" -p1 -f -i "$audio_recovery_patch"
-patch -d "$source_dir" -p1 -f -i "$hda_no_catch_up_patch"
-patch -d "$source_dir" -p1 -f -i "$audio_capture_thread_patch"
-patch -d "$source_dir" -p1 -f -i "$audio_playback_thread_patch"
-patch -d "$source_dir" -p1 -f -i "$shared_folder_patch"
-patch -d "$source_dir" -p1 -f -i "$strchrnul_patch"
-patch -d "$source_dir" -p1 -f -i "$memory_reclaim_patch"
-patch -d "$source_dir" -p1 -f -i "$mapped_sections_patch"
-patch -d "$source_dir" -p1 -f -i "$fence_poll_patch"
-patch -d "$source_dir" -p1 -f -i "$pinch_patch"
-patch -d "$source_dir" -p1 -f -i "$precise_scroll_patch"
-patch -d "$source_dir" -p1 -f -i "$iso_swap_patch"
-patch -d "$source_dir" -p1 -f -i "$injected_text_patch"
-patch -d "$source_dir" -p1 -f -i "$usb_exact_bus_patch"
-patch -d "$source_dir" -p1 -f -i "$minimum_guest_size_patch"
-patch -d "$source_dir" -p1 -f -i "$no_app_nap_patch"
-patch -d "$source_dir" -p1 -f -i "$main_loop_qos_patch"
-patch -d "$source_dir" -p1 -f -i "$notch_patch"
-patch -d "$source_dir" -p1 -f -i "$command_chord_patch"
-patch -d "$source_dir" -p1 -f -i "$touch_scroll_patch"
-patch -d "$source_dir" -p1 -f -i "$korean_caps_lock_patch"
-patch -d "$source_dir" -p1 -f -i "$pointer_mapping_patch"
-patch -d "$source_dir" -p1 -f -i "$pointer_modifiers_patch"
-patch -d "$source_dir" -p1 -f -i "$multi_display_patch"
-patch -d "$source_dir" -p1 -f -i "$guest_layout_patch"
-patch -d "$source_dir" -p1 -f -i "$host_shortcuts_patch"
-patch -d "$source_dir" -p1 -f -i "$release_key_patch"
-
-virgl_root="$dependency_root/virglrenderer/$virgl_version"
-angle_root="$dependency_root/angle/$angle_version"
-epoxy_root="$dependency_root/libepoxy/$epoxy_version"
 glib_root="$dependency_root/$PINNED_GLIB_ROOT"
 pixman_root="$dependency_root/$PINNED_PIXMAN_ROOT"
 slirp_root="$dependency_root/$PINNED_LIBSLIRP_ROOT"
 libusb_root="$dependency_root/$PINNED_LIBUSB_ROOT"
-sdl2_root="$dependency_root/$PINNED_SDL2_ROOT"
-sdl3_root="$dependency_root/$PINNED_SDL3_ROOT"
 gettext_root="$dependency_root/$PINNED_GETTEXT_ROOT"
 pcre2_root="$dependency_root/$PINNED_PCRE2_ROOT"
 zstd_root="$dependency_root/$PINNED_ZSTD_ROOT"
 lz4_root="$dependency_root/$PINNED_LZ4_ROOT"
 xz_root="$dependency_root/$PINNED_XZ_ROOT"
 for directory in \
-  "$angle_root" "$epoxy_root" \
-  "$glib_root" "$pixman_root" "$slirp_root" "$libusb_root" "$sdl2_root" "$sdl3_root" \
+  "$glib_root" "$pixman_root" "$slirp_root" "$libusb_root" \
   "$gettext_root" "$pcre2_root" "$zstd_root" "$lz4_root" "$xz_root"; do
   [[ -d $directory && ! -L $directory ]] || die "missing extracted dependency: $directory"
 done
 
 # Bottle pkg-config files contain Homebrew relocation placeholders. Point only
 # this private build at the verified extracted headers and libraries.
-sed -i '' "s|@@HOMEBREW_CELLAR@@/libepoxy/$epoxy_version|$epoxy_root|g" \
-  "$epoxy_root/lib/pkgconfig/epoxy.pc"
-for pc_file in "$angle_root"/lib/pkgconfig/*.pc; do
-  sed -i '' "s|^prefix=/opt/homebrew$|prefix=$angle_root|" "$pc_file"
-done
-
 for pc_file in "$glib_root"/lib/pkgconfig/*.pc; do
   sed -i '' \
     -e "s|@@HOMEBREW_CELLAR@@/$PINNED_GLIB_ROOT|$glib_root|g" \
@@ -678,24 +415,14 @@ done
 for pc_file in "$libusb_root"/lib/pkgconfig/*.pc; do
   sed -i '' "s|@@HOMEBREW_CELLAR@@/$PINNED_LIBUSB_ROOT|$libusb_root|g" "$pc_file"
 done
-sed -i '' \
-  -e "s|^prefix=@@HOMEBREW_PREFIX@@$|prefix=$sdl2_root|" \
-  -e "s|^libdir=@@HOMEBREW_PREFIX@@/lib$|libdir=$sdl2_root/lib|" \
-  -e "s|^includedir=@@HOMEBREW_PREFIX@@/include$|includedir=$sdl2_root/include|" \
-  "$sdl2_root/lib/pkgconfig/sdl2-compat.pc"
-
-# sdl2-compat loads SDL3 by this exact @loader_path name. Keeping a private
-# build-time copy beside SDL2 also makes any configure probes independent of
-# globally installed libraries.
-install -m 0755 "$sdl3_root/lib/libSDL3.0.dylib" "$sdl2_root/lib/libSDL3.dylib"
 
 ditto -x -k "$ninja_archive" "$tool_root"
 ninja="$tool_root/ninja-$ninja_version.data/scripts/ninja"
 [[ -f $ninja && ! -L $ninja ]] || die "pinned Ninja wheel is missing its executable"
 chmod 0755 "$ninja"
 
-pkg_config_libdir="$virgl_root/lib/pkgconfig:$epoxy_root/lib/pkgconfig:$angle_root/lib/pkgconfig:$glib_root/lib/pkgconfig:$pixman_root/lib/pkgconfig:$slirp_root/lib/pkgconfig:$sdl2_root/lib/pkgconfig:$pcre2_root/lib/pkgconfig:$libusb_root/lib/pkgconfig"
-private_libraries="$virgl_root/lib:$epoxy_root/lib:$angle_root/lib:$glib_root/lib:$pixman_root/lib:$slirp_root/lib:$sdl2_root/lib:$gettext_root/lib:$pcre2_root/lib:$libusb_root/lib"
+pkg_config_libdir="$glib_root/lib/pkgconfig:$pixman_root/lib/pkgconfig:$slirp_root/lib/pkgconfig:$pcre2_root/lib/pkgconfig:$libusb_root/lib/pkgconfig"
+private_libraries="$glib_root/lib:$pixman_root/lib:$slirp_root/lib:$gettext_root/lib:$pcre2_root/lib:$libusb_root/lib"
 
 require_private_pkg_version() {
   local package=$1
@@ -712,76 +439,10 @@ require_private_pkg_version() {
 require_private_pkg_version glib-2.0 2.88.3
 require_private_pkg_version pixman-1 0.46.4
 require_private_pkg_version slirp 4.9.7
-require_private_pkg_version sdl2 2.32.70
-require_private_pkg_version epoxy 1.5.11
 require_private_pkg_version libusb-1.0 1.0.30
 
-# Keep the exact graphics fixes, including GLES dual-source output for Alacritty.
-virgl_source="$source_parent/$virgl_source_root"
-virgl_tap="$source_parent/$virgl_tap_root"
-virgl_patches=(
-  virglrenderer-debug-init-logging.patch
-  virglrenderer-default-debug-log.patch
-  virglrenderer-macos-unified.patch
-  virglrenderer-venus-metal-func-ptrs.patch
-  virglrenderer-gallium-endian.patch
-  virglrenderer-macos-a8-swizzle.patch
-  virglrenderer-corefoundation-link.patch
-  virglrenderer-a8-shader-swizzle.patch
-  virglrenderer-a8-shader-swizzle-texture.patch
-  virglrenderer-a8-unpack-alignment.patch
-  virglrenderer-bgra-upload-swizzle-core.patch
-  virglrenderer-msaa-assertion-fix.patch
-  virglrenderer-ignore-surface0-clear.patch
-  virglrenderer-venus-errno-debug.patch
-  virglrenderer-macos-profile-forcing.patch
-  virglrenderer-macos-egl-profile.patch
-  virglrenderer-texture-swizzle-core.patch
-  virglrenderer-bgra-unified.patch
-  virglrenderer-core-profile-frag-datalocation.patch
-  virglrenderer-macos-core-profile-fixes.patch
-  virglrenderer-gles-dual-source-output.patch
-)
-for virgl_patch in "${virgl_patches[@]}"; do
-  patch -d "$virgl_source" -p1 -f -i "$virgl_tap/patches/$virgl_patch"
-done
-verify_file_sha "Native OpenGL browser compatibility patch" "$virgl_native_patch" "$virgl_native_patch_sha256"
-patch -d "$virgl_source" -p1 -f -i "$virgl_native_patch"
-verify_file_sha "Context 0 upload flush patch" "$virgl_upload_flush_patch" "$virgl_upload_flush_patch_sha256"
-patch -d "$virgl_source" -p1 -f -i "$virgl_upload_flush_patch"
-verify_file_sha "Core profile capability bit patch" "$virgl_core_profile_bit_patch" "$virgl_core_profile_bit_patch_sha256"
-patch -d "$virgl_source" -p1 -f -i "$virgl_core_profile_bit_patch"
-virgl_build="$virgl_source/build"
-meson="$tool_root/$meson_root/meson.py"
-# Optimize the graphics command path while retaining assertions and diagnostics.
-log "Building optimized patched VirGL 1.3.0 for macOS $macos_deployment_target"
-env MACOSX_DEPLOYMENT_TARGET="$macos_deployment_target" \
-  PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$pkg_config_libdir" \
-  DYLD_LIBRARY_PATH="$private_libraries" \
-  PATH="$(dirname "$ninja"):$PATH" \
-  CFLAGS="-I$angle_root/include -mmacosx-version-min=$macos_deployment_target -Werror=unguarded-availability-new" \
-  OBJCFLAGS="-mmacosx-version-min=$macos_deployment_target -Werror=unguarded-availability-new" \
-  LDFLAGS="-mmacosx-version-min=$macos_deployment_target -Wl,-headerpad_max_install_names" \
-  python3 "$meson" setup "$virgl_build" "$virgl_source" \
-    --prefix="$virgl_root" --libdir=lib --buildtype=debugoptimized -Db_ndebug=false --wrap-mode=nodownload \
-    -Ddrm-renderers=[] -Dvenus=true -Dtests=false -Dvideo=false -Dtracing=none
-"$ninja" ${ninja_jobs[@]+"${ninja_jobs[@]}"} -C "$virgl_build"
-# These test the actual shader generator and blend-state transitions, without a VM.
-env DYLD_LIBRARY_PATH="$private_libraries" \
-  python3 "$virgl_tap/tests/run-driver-regressions.py" \
-    "$virgl_build" "$work_dir/virgl-regressions" -- \
-    "-L$epoxy_root/lib" -lepoxy \
-    -framework Metal -framework CoreFoundation -lobjc \
-    "-Wl,-rpath,$epoxy_root/lib" "-Wl,-rpath,$angle_root/lib"
-# Probe real format-selection code with controlled GL availability and failures.
-env DYLD_LIBRARY_PATH="$private_libraries" \
-  python3 "$native_dir/Tests/virgl/run-regressions.py" \
-    "$virgl_build" "$work_dir/virgl-regressions" -- \
-    "-L$epoxy_root/lib" -lepoxy \
-    -framework Metal -framework CoreFoundation -lobjc \
-    "-Wl,-rpath,$epoxy_root/lib" "-Wl,-rpath,$angle_root/lib"
-python3 "$meson" install -C "$virgl_build" --no-rebuild
-require_private_pkg_version virglrenderer 1.3.0
+# GNU ar from Homebrew binutils writes archives Apple's linker rejects.
+export AR=/usr/bin/ar RANLIB=/usr/bin/ranlib
 
 # Build against the same pinned private GLib used by QEMU; never use host libraries.
 slirp_build="$source_parent/$slirp_source_root/build"
@@ -803,7 +464,7 @@ python3 "$meson" install -C "$slirp_build" --no-rebuild
 
 build_dir="$source_dir/build"
 mkdir "$build_dir"
-log "Configuring QEMU 11.1.1 (HVF-only, Cocoa/VirGL, SLIRP, SDL audio, virtio-9p, libusb) for macOS $macos_deployment_target and newer"
+log "Configuring QEMU 11.1.1 (HVF-only, Cocoa without OpenGL, SLIRP, libusb) for macOS $macos_deployment_target and newer"
 (
   cd "$build_dir"
   env MACOSX_DEPLOYMENT_TARGET="$macos_deployment_target" \
@@ -819,14 +480,11 @@ log "Configuring QEMU 11.1.1 (HVF-only, Cocoa/VirGL, SLIRP, SDL audio, virtio-9p
       --enable-hvf \
       --disable-tcg \
       --enable-cocoa \
-      --enable-opengl \
-      --enable-virglrenderer \
+      --disable-opengl \
       --enable-pixman \
       --enable-slirp \
       --enable-fdt=internal \
-      --enable-sdl \
-      --audio-drv-list=sdl \
-      --enable-virtfs \
+      --audio-drv-list= \
       --enable-libusb \
       --disable-debug-info \
       --disable-werror \
@@ -897,7 +555,6 @@ log "Relocating, capability-gating, signing, and publishing the runtime"
 "$prepare_runtime" \
   --source-qemu "$qemu_binary" \
   --source-slirp "$slirp_root/lib/libslirp.0.dylib" \
-  --source-virgl "$virgl_root/lib/libvirglrenderer.1.dylib" \
   --archive-dir "$archive_dir"
 
 log "Pinned patched runtime is ready; scratch source and archives will now be removed"
