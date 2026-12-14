@@ -1,62 +1,26 @@
+import AppKit
 import SwiftUI
 
-/// The official Omarchy mark from omacom/omarchy-site, as drawn in
-/// macos/OmarchyIcon.svg (a 1200-unit square, even-odd fill).
-struct OmarchyMark: Shape {
-    private static let outlines: [[CGPoint]] = [
-        [
-            CGPoint(x: 1200, y: 1200), CGPoint(x: 720, y: 1200), CGPoint(x: 720, y: 1120),
-            CGPoint(x: 1120, y: 1120), CGPoint(x: 1120, y: 80), CGPoint(x: 640.004, y: 80),
-            CGPoint(x: 640.004, y: 240), CGPoint(x: 240.004, y: 240), CGPoint(x: 240.004, y: 960),
-            CGPoint(x: 960.004, y: 960), CGPoint(x: 960.004, y: 240), CGPoint(x: 880.004, y: 240),
-            CGPoint(x: 880.004, y: 160), CGPoint(x: 1040, y: 160), CGPoint(x: 1040, y: 1040),
-            CGPoint(x: 640, y: 1040), CGPoint(x: 640, y: 1200), CGPoint(x: 0, y: 1200),
-            CGPoint(x: 0, y: 0), CGPoint(x: 1200, y: 0),
-        ],
-        [
-            CGPoint(x: 80, y: 1120), CGPoint(x: 560, y: 1120), CGPoint(x: 560, y: 1040),
-            CGPoint(x: 160, y: 1040), CGPoint(x: 160.004, y: 640), CGPoint(x: 80, y: 640),
-        ],
-        [
-            CGPoint(x: 80, y: 560), CGPoint(x: 160.004, y: 560), CGPoint(x: 160.004, y: 160),
-            CGPoint(x: 560.004, y: 160), CGPoint(x: 560.004, y: 80), CGPoint(x: 80, y: 80),
-        ],
-    ]
-
-    func path(in rect: CGRect) -> Path {
-        let side = min(rect.width, rect.height)
-        let scale = side / 1200
-        let origin = CGPoint(x: rect.midX - side / 2, y: rect.midY - side / 2)
-        var path = Path()
-        for outline in Self.outlines {
-            path.addLines(outline.map { CGPoint(x: origin.x + $0.x * scale, y: origin.y + $0.y * scale) })
-            path.closeSubpath()
+/// The app icon (macos/OmakaseBSDIcon.svg, bundled as TryOmakaseBSD.icns),
+/// the placeholder pufferfish from the OmakaseBSD website.
+enum AppIconImage {
+    @MainActor static let image: NSImage = {
+        if let url = Bundle.main.url(forResource: "TryOmakaseBSD", withExtension: "icns"),
+           let image = NSImage(contentsOf: url) {
+            return image
         }
-        return path
-    }
+        return NSApplication.shared.applicationIconImage ?? NSImage()
+    }()
 }
 
-enum OmarchyBrand {
-    static let green = Color(red: 0x9E / 255, green: 0xCE / 255, blue: 0x6A / 255)
-    static let tile = Color(red: 0x15 / 255, green: 0x19 / 255, blue: 0x12 / 255)
-}
-
-/// The app icon tile: the Omarchy mark on its dark rounded square.
-struct OmarchyAppTile: View {
+/// The app icon tile.
+struct AppIconTile: View {
     var size: CGFloat
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.232, style: .continuous)
-            .fill(OmarchyBrand.tile.gradient)
-            .overlay {
-                RoundedRectangle(cornerRadius: size * 0.232, style: .continuous)
-                    .strokeBorder(OmarchyBrand.green.opacity(0.28), lineWidth: max(0.5, size / 256))
-            }
-            .overlay {
-                OmarchyMark()
-                    .fill(OmarchyBrand.green, style: FillStyle(eoFill: true))
-                    .padding(size * 0.136)
-            }
+        Image(nsImage: AppIconImage.image)
+            .resizable()
+            .interpolation(.none)
             .frame(width: size, height: size)
             .shadow(color: .black.opacity(0.18), radius: size / 24, y: size / 48)
     }
@@ -66,7 +30,7 @@ struct OmarchyAppTile: View {
 struct SettingIcon: View {
     enum Glyph {
         case symbol(String)
-        case omarchy
+        case appIcon
     }
 
     let glyph: Glyph
@@ -82,7 +46,7 @@ struct SettingIcon: View {
         self.color = color
     }
 
-    static let omarchy = SettingIcon(glyph: .omarchy, color: OmarchyBrand.tile)
+    static let appIcon = SettingIcon(glyph: .appIcon, color: .black)
 
     @Environment(\.settingIconSize) private var size
 
@@ -95,10 +59,10 @@ struct SettingIcon: View {
                     Image(systemName: name)
                         .font(.system(size: size * 0.5, weight: .semibold))
                         .foregroundStyle(.white)
-                case .omarchy:
-                    OmarchyMark()
-                        .fill(OmarchyBrand.green, style: FillStyle(eoFill: true))
-                        .padding(size * 0.19)
+                case .appIcon:
+                    Image(nsImage: AppIconImage.image)
+                        .resizable()
+                        .interpolation(.none)
                 }
             }
             .frame(width: size, height: size)

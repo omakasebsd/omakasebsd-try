@@ -35,7 +35,7 @@ final class LauncherSettingsFile: LauncherSettingsStorage {
     static let maximumBytes = 65_536
     static let vmSettingsFileName = "settings.json"
     static let storageLocationFileName = "storage-location.json"
-    static let fullAppPreferencesDomain = "dev.tryomarchy.native"
+    static let fullAppPreferencesDomain = "org.omakasebsd.try"
 
     static let vmSettingKeys = [
         VMResourcePreferenceStore.key,
@@ -87,7 +87,7 @@ final class LauncherSettingsFile: LauncherSettingsStorage {
     }
 
     /// Which folder holds the VM. It cannot live in the VM's folder, so it
-    /// stays in the fixed `Try Omarchy` folder that every kit resolves.
+    /// stays in the fixed `Try OmakaseBSD` folder that every kit resolves.
     static func storageLocation(
         legacy: UserDefaults?,
         legacyIsWritable: Bool = true,
@@ -103,7 +103,7 @@ final class LauncherSettingsFile: LauncherSettingsStorage {
             .appendingPathComponent(StorageLocationPolicy.workspaceDirectoryName, isDirectory: true)
     }
 
-    /// Try Omarchy's own preferences, for an app running the kit under
+    /// Try OmakaseBSD's own preferences, for an app running the kit under
     /// another identity. Read only: the full app moves them into the files.
     static func fullAppPreferences() -> UserDefaults {
         UserDefaults(suiteName: fullAppPreferencesDomain) ?? .standard

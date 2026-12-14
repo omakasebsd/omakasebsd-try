@@ -20,5 +20,5 @@ __pycache__/
 
 /dist/
 /.build/
-/guest/.work/
+/local.mk
 /macos/.swiftpm/

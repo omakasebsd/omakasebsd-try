@@ -193,7 +193,7 @@ struct USBPassthroughTests {
 
     @Test("a stored device survives a round trip and an invalid one is dropped")
     func storeRejectsOutOfRangeIdentifiers() throws {
-        let suite = "omarchy-usb-\(UUID().uuidString)"
+        let suite = "vm-usb-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let store = USBDevicePreferenceStore(defaults: defaults)
@@ -233,7 +233,7 @@ struct USBPassthroughTests {
             environment: [:]
         )
         // Unprivileged, libusb_detach_kernel_driver returns LIBUSB_ERROR_ACCESS
-        // for every device macOS has a driver for, so a row saying Omarchy
+        // for every device macOS has a driver for, so a row saying OmakaseBSD
         // takes the device over would be a false promise.
         let detail = StartMenuPresentation.usbDevice(state: attached).detail
         #expect(detail.contains("macOS keeps"))

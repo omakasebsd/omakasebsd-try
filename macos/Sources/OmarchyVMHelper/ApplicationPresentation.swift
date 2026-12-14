@@ -53,29 +53,26 @@ final class ApplicationActivationController {
     private func applyPolicy() {
         guard currentPolicy() != desiredPolicy else { return }
         if !setPolicy(desiredPolicy) {
-            fputs("omarchy-vm-helper: AppKit rejected activation policy \(desiredPolicy.rawValue)\n", stderr)
+            fputs("omakasebsd-vm-helper: AppKit rejected activation policy \(desiredPolicy.rawValue)\n", stderr)
         }
     }
 }
 
 enum ApplicationHelpLink: Int, CaseIterable {
     case usage
-    case troubleshooting
     case reportIssue
 
     var title: String {
         switch self {
-        case .usage: "Try Omarchy Help"
-        case .troubleshooting: "Troubleshooting"
+        case .usage: "OmakaseBSD Website"
         case .reportIssue: "Report an Issue…"
         }
     }
 
     var url: URL {
         switch self {
-        case .usage: URL(string: "https://github.com/omacom/try-omarchy/blob/main/manual/README.md")!
-        case .troubleshooting: URL(string: "https://github.com/omacom/try-omarchy/blob/main/manual/troubleshooting.md")!
-        case .reportIssue: URL(string: "https://github.com/omacom/try-omarchy/issues")!
+        case .usage: URL(string: "https://omakasebsd.org/")!
+        case .reportIssue: URL(string: "https://github.com/omakasebsd/omakasebsd/issues")!
         }
     }
 }
@@ -184,7 +181,7 @@ enum ApplicationPresentation {
         helpItem.submenu = helpMenu
         for link in ApplicationHelpLink.allCases {
             let item = helpMenu.addItem(
-                withTitle: link == .usage ? "\(applicationName) Help" : link.title,
+                withTitle: link.title,
                 action: #selector(VMApplicationController.openHelpLink(_:)),
                 keyEquivalent: link == .usage ? "?" : ""
             )
@@ -199,12 +196,12 @@ enum ApplicationPresentation {
 /// it starts, so without this alert a failure is silent.
 @MainActor
 enum LaunchFailureAlert {
-    nonisolated static let damagedAppAdvice = "Download Try Omarchy again and replace this copy. Your VM and settings are kept."
+    nonisolated static let damagedAppAdvice = "Download Try OmakaseBSD again and replace this copy. Your VM and settings are kept."
 
     static func alert(for error: Error, advice: String? = nil) -> NSAlert {
         let alert = NSAlert()
         alert.alertStyle = .critical
-        alert.messageText = "Try Omarchy can\u{2019}t start"
+        alert.messageText = "Try OmakaseBSD can\u{2019}t start"
         alert.informativeText = [error.localizedDescription, advice].compactMap { $0 }.joined(separator: "\n\n")
         alert.addButton(withTitle: "Quit")
         return alert

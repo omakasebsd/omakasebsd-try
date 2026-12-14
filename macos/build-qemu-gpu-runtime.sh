@@ -16,7 +16,7 @@ OpenBSD guest renders in software on bochs-display. All downloaded source
 archives and wheels are immutable and checksum-pinned; scratch sources are
 removed on every exit.
 
-Set OMARCHY_RUNTIME_BUILD_JOBS to a positive integer to bound compilation.
+Set OMAKASEBSD_RUNTIME_BUILD_JOBS to a positive integer to bound compilation.
 With --archive-dir, reuse already-downloaded pinned archives from DIR. Every
 archive is copied into private scratch space and checksum-verified before use.
 EOF
@@ -25,12 +25,12 @@ EOF
 # Use the guarded array expansions below: Bash 3.2 treats an empty array as
 # unbound under nounset, even when it has been initialized.
 ninja_jobs=()
-if [[ -n ${OMARCHY_RUNTIME_BUILD_JOBS:-} ]]; then
-  [[ $OMARCHY_RUNTIME_BUILD_JOBS =~ ^[1-9][0-9]{0,5}$ ]] || {
-    echo 'qemu-source-build: OMARCHY_RUNTIME_BUILD_JOBS must be a positive integer' >&2
+if [[ -n ${OMAKASEBSD_RUNTIME_BUILD_JOBS:-} ]]; then
+  [[ $OMAKASEBSD_RUNTIME_BUILD_JOBS =~ ^[1-9][0-9]{0,5}$ ]] || {
+    echo 'qemu-source-build: OMAKASEBSD_RUNTIME_BUILD_JOBS must be a positive integer' >&2
     exit 64
   }
-  ninja_jobs=(-j "$OMARCHY_RUNTIME_BUILD_JOBS")
+  ninja_jobs=(-j "$OMAKASEBSD_RUNTIME_BUILD_JOBS")
 fi
 
 archive_cache=

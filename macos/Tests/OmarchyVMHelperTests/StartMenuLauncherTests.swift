@@ -21,7 +21,7 @@ struct StartMenuLauncherTests {
         #expect(menu.state.selectedPane == .home)
     }
 
-    @Test("Launch always starts Omarchy and becomes Done while it runs")
+    @Test("Launch always starts OmakaseBSD and becomes Done while it runs")
     func launchButton() {
         _ = NSApplication.shared
         var launchCount = 0
@@ -39,7 +39,7 @@ struct StartMenuLauncherTests {
         #expect(menu.state.launchCaption == nil)
         let total: Int64 = 3_036_546_680
         menu.launchDidDownload(FactoryDownloadProgress(phase: .downloading, completedBytes: total / 4, totalBytes: total))
-        #expect(menu.state.launchStatus == "Downloading Omarchy")
+        #expect(menu.state.launchStatus == "Downloading OmakaseBSD")
         #expect(menu.state.launchCaption == "0.8 of 3.0 GB")
         #expect(menu.state.launchFraction == 0.25)
         menu.launchDidDownload(FactoryDownloadProgress(phase: .verifying, completedBytes: total, totalBytes: total))
@@ -50,11 +50,11 @@ struct StartMenuLauncherTests {
         #expect(menu.state.launchStatus == "Checking VM")
         #expect(menu.state.launchFraction == nil)
         menu.launchDidProgress(to: VMProgress(phase: .preparing, percent: 40))
-        #expect(menu.state.launchStatus == "Unpacking Omarchy")
+        #expect(menu.state.launchStatus == "Unpacking OmakaseBSD")
         #expect(menu.state.launchCaption == "40%")
         #expect(menu.state.launchFraction == 0.4)
         menu.launchDidProgress(to: VMProgress(phase: .starting))
-        #expect(menu.state.launchStatus == "Starting Omarchy")
+        #expect(menu.state.launchStatus == "Starting OmakaseBSD")
         #expect(menu.state.launchCaption == nil)
         #expect(menu.state.launchFraction == nil)
 
@@ -277,7 +277,7 @@ struct StartMenuLauncherTests {
         #expect(menu.state.attentionCount(for: .permissions) == 1)
     }
 
-    @Test("launching anyway from the permission prompt starts Omarchy")
+    @Test("launching anyway from the permission prompt starts OmakaseBSD")
     func permissionPromptLaunchAnyway() {
         _ = NSApplication.shared
         var launchCount = 0
@@ -405,7 +405,7 @@ struct StartMenuLauncherTests {
         #expect(LauncherState.networkSummary(bridged, bridgeAvailable: true, serviceEnabled: true)
             == ("Bridged via en7", nil))
         #expect(LauncherState.networkSummary(bridged, bridgeAvailable: false, serviceEnabled: true).warning
-            == "Adapter unavailable — Omarchy will start offline")
+            == "Adapter unavailable — OmakaseBSD will start offline")
         #expect(LauncherState.networkSummary(bridged, bridgeAvailable: true, serviceEnabled: false).warning
             == "Networking helper setup required")
     }
@@ -483,7 +483,7 @@ struct StartMenuLauncherTests {
             accessibilityStatus: accessibilityStatus,
             requestAccessibility: {},
             canResetStorage: canResetStorage,
-            storageLocation: storageLocation ?? { storageState().displayPath ?? "~/Library/Application Support/Try Omarchy" },
+            storageLocation: storageLocation ?? { storageState().displayPath ?? "~/Library/Application Support/Try OmakaseBSD" },
             storageLocationURL: { storageState().containerPath.map { URL(fileURLWithPath: $0) } },
             storageLocationStatus: storageState,
             validateStorageLocation: { _ in nil },

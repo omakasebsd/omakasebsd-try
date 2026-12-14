@@ -47,14 +47,6 @@ def icns(width: int) -> bytes:
 
 
 class CocoaProductIdentityTests(unittest.TestCase):
-    def test_builder_pins_and_applies_the_patch_first_among_cocoa_patches(self) -> None:
-        builder = BUILDER.read_text(encoding="utf-8")
-        expected = re.search(r"^identity_patch_sha256=([a-f0-9]{64})$", builder, re.M)
-        self.assertIsNotNone(expected)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), expected.group(1))
-        applied = re.findall(r'^patch -d "\$source_dir" -p1 -f -i "\$([a-z_]+)"$', builder, re.M)
-        self.assertLess(applied.index("identity_patch"), applied.index("display_patch"))
-
     def test_process_window_and_menus_follow_the_name_the_launcher_passes(self) -> None:
         text = patched()
         for item in ("About", "Hide", "Quit"):
@@ -68,7 +60,7 @@ class CocoaProductIdentityTests(unittest.TestCase):
         self.assertIn('setTitle:[NSString stringWithFormat:@"%@ - (Press  "', text)
         self.assertEqual(text.count("setTitle:cocoa_product_name()]"), 2)
         self.assertIn('-name "guest=${product_name//,/,,}"', LAUNCHER.read_text(encoding="utf-8"))
-        self.assertIn("export TRYOMARCHY_PRODUCT_ICON", LAUNCHER.read_text(encoding="utf-8"))
+        self.assertIn("export OMAKASEBSD_PRODUCT_ICON", LAUNCHER.read_text(encoding="utf-8"))
 
     def test_name_and_icon_compile_and_resolve(self) -> None:
         text = patched()

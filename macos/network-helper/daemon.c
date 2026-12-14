@@ -82,7 +82,7 @@ static const char *start(xpc_connection_t peer, xpc_object_t request, char stage
     if (proc_pidinfo(xpc_connection_get_pid(peer), PROC_PIDTBSDINFO, 0, &client_info, sizeof(client_info)) != sizeof(client_info) ||
         client_info.pbi_ppid != owner || proc_pidinfo((pid_t)owner, PROC_PIDTBSDINFO, 0, &owner_info, sizeof(owner_info)) != sizeof(owner_info) ||
         owner_info.pbi_uid != uid || owner_info.pbi_ppid != app_pid) return "The networking request does not belong to this app launch.";
-    const char *prefix="/private/tmp/omarchy-qemu-gpu.";
+    const char *prefix="/private/tmp/omakasebsd-vm.";
     size_t prefix_length=strlen(prefix);
     if (strlen(stop)!=prefix_length+6+strlen("/network.stop") || strncmp(stop,prefix,prefix_length) ||
         strspn(stop+prefix_length,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != 6 ||
@@ -94,11 +94,11 @@ static const char *start(xpc_connection_t peer, xpc_object_t request, char stage
         kill(-session_pid, SIGTERM);
         session_pid=-1;
     }
-    strcpy(stage,"/private/tmp/omarchy-network.XXXXXX");
+    strcpy(stage,"/private/tmp/omakasebsd-network.XXXXXX");
     if (!mkdtemp(stage)) return "Cannot create the private network session.";
     int directory=open(stage,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);
     bool prepared = directory>=0 && copy_verified("socket_vmnet",SERVER_SHA256,directory,"socket_vmnet") &&
-        copy_verified("omarchy-network-supervisor",SUPERVISOR_SHA256,directory,"supervisor");
+        copy_verified("omakasebsd-network-supervisor",SUPERVISOR_SHA256,directory,"supervisor");
     char executable[PATH_MAX], owner_text[32];
     snprintf(executable,sizeof(executable),"%s/supervisor",stage);
     snprintf(owner_text,sizeof(owner_text),"%lld",owner);
@@ -135,13 +135,13 @@ static bool locate(void) {
     char executable[PATH_MAX], location[PATH_MAX];uint32_t size=sizeof(executable);
     if(_NSGetExecutablePath(executable,&size))return false;
     char *slash=strrchr(executable,'/');if(!slash)return false;*slash=0;
-    return snprintf(helper,sizeof(helper),"%s/omarchy-vm-helper",executable)<(int)sizeof(helper) &&
+    return snprintf(helper,sizeof(helper),"%s/omakasebsd-vm-helper",executable)<(int)sizeof(helper) &&
         snprintf(location,sizeof(location),"%s/%s",executable,NETWORK_RESOURCES)<(int)sizeof(location) &&
         realpath(location,resources);
 }
 static bool client_matches(void) {
     char client[PATH_MAX];
-    if(snprintf(client,sizeof(client),"%s/network/omarchy-network-client",resources)>=(int)sizeof(client))return false;
+    if(snprintf(client,sizeof(client),"%s/network/omakasebsd-network-client",resources)>=(int)sizeof(client))return false;
     CFURLRef url=CFURLCreateFromFileSystemRepresentation(NULL,(const UInt8 *)client,(CFIndex)strlen(client),false);
     SecStaticCodeRef code=NULL;SecRequirementRef requirement=NULL;
     bool valid=url && SecStaticCodeCreateWithPath(url,kSecCSDefaultFlags,&code)==errSecSuccess &&
@@ -156,17 +156,17 @@ static int check(void) {
     const char *problem=NULL;
     if(access(helper,X_OK))problem="The helper is not beside the daemon.";
     else if(!matches_payload(resources,"socket_vmnet",SERVER_SHA256) ||
-            !matches_payload(resources,"omarchy-network-supervisor",SUPERVISOR_SHA256))
+            !matches_payload(resources,"omakasebsd-network-supervisor",SUPERVISOR_SHA256))
         problem="The network server or supervisor differs from the one this daemon was built with.";
     else if(!client_matches())problem="The network client does not satisfy the daemon's requirement: " CLIENT_REQUIREMENT;
-    if(problem){fprintf(stderr,"omarchy-network-daemon: %s\n",problem);return 1;}
+    if(problem){fprintf(stderr,"omakasebsd-network-daemon: %s\n",problem);return 1;}
     printf("%s\n",NETWORK_SERVICE_NAME);
     return 0;
 }
 int main(int argc, char **argv) {
     bool checking=argc==2 && !strcmp(argv[1],"check");
     if(!locate()) {
-        if(checking)fprintf(stderr,"omarchy-network-daemon: The network runtime is not at %s beside the daemon.\n",NETWORK_RESOURCES);
+        if(checking)fprintf(stderr,"omakasebsd-network-daemon: The network runtime is not at %s beside the daemon.\n",NETWORK_RESOURCES);
         return 1;
     }
     if(checking)return check();

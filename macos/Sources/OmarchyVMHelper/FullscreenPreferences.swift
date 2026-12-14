@@ -42,7 +42,7 @@ struct FullscreenPreferenceStore {
 }
 
 struct FullscreenLaunchConfiguration: Equatable {
-    static let immersiveEnvironmentKey = "OMARCHY_QEMU_GPU_IMMERSIVE"
+    static let immersiveEnvironmentKey = "OMAKASEBSD_VM_IMMERSIVE"
 
     let environment: [String: String]
 

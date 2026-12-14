@@ -4,10 +4,10 @@ QEMU_NETWORK_DIRECTORY=''
 QEMU_NETWORK_STOP=''
 
 qemu_network_validate() {
-  QEMU_NETWORK_MODE=${OMARCHY_NETWORK_MODE:-nat}
-  QEMU_NETWORK_INTERFACE=${OMARCHY_NETWORK_INTERFACE:-}
-  QEMU_NETWORK_COMPATIBILITY=${OMARCHY_NETWORK_WIFI_COMPATIBILITY:-0}
-  QEMU_NETWORK_SSH=${OMARCHY_NETWORK_BRIDGED_SSH:-0}
+  QEMU_NETWORK_MODE=${OMAKASEBSD_NETWORK_MODE:-nat}
+  QEMU_NETWORK_INTERFACE=${OMAKASEBSD_NETWORK_INTERFACE:-}
+  QEMU_NETWORK_COMPATIBILITY=${OMAKASEBSD_NETWORK_WIFI_COMPATIBILITY:-0}
+  QEMU_NETWORK_SSH=${OMAKASEBSD_NETWORK_BRIDGED_SSH:-0}
   case "$QEMU_NETWORK_MODE" in nat|bridged) ;; *) fail 'Network mode must be NAT or Bridged.' ;; esac
   if [[ $QEMU_NETWORK_MODE == bridged ]]; then
     [[ $QEMU_NETWORK_INTERFACE =~ ^[A-Za-z][A-Za-z0-9]{0,31}$ ]] || fail 'Choose an available bridge interface.'
@@ -33,10 +33,10 @@ qemu_network_start() {
   [[ $QEMU_NETWORK_MODE == bridged ]] || return 0
   local resources=$1
   local session=$2
-  local app_pid=${OMARCHY_NETWORK_OWNER_PID:-$PPID}
-  local supervisor="$resources/network/omarchy-network-supervisor"
+  local app_pid=${OMAKASEBSD_NETWORK_OWNER_PID:-$PPID}
+  local supervisor="$resources/network/omakasebsd-network-supervisor"
   local server="$resources/network/socket_vmnet"
-  local client="$resources/network/omarchy-network-client"
+  local client="$resources/network/omakasebsd-network-client"
   [[ $app_pid =~ ^[0-9]+$ ]] || fail 'Invalid networking owner.'
   [[ -x $supervisor && ! -L $supervisor && -x $server && ! -L $server && -x $client && ! -L $client ]] || fail 'The bundled network helper is missing.'
   QEMU_NETWORK_STOP="$session/network.stop"
@@ -45,7 +45,7 @@ qemu_network_start() {
   if ! QEMU_NETWORK_DIRECTORY=$(exec "$client" start "$QEMU_NETWORK_INTERFACE" "$app_pid" "$QEMU_NETWORK_STOP" "$QEMU_NETWORK_COMPATIBILITY" 1); then
     fail 'Bridged networking could not start. Check networking helper approval or use Set Up / Repair Networking in the launch menu.'
   fi
-  case "$QEMU_NETWORK_DIRECTORY" in /private/tmp/omarchy-network.??????) ;; *) fail 'Invalid network helper response.' ;; esac
+  case "$QEMU_NETWORK_DIRECTORY" in /private/tmp/omakasebsd-network.??????) ;; *) fail 'Invalid network helper response.' ;; esac
   local attempt
   for ((attempt=0; attempt<200; attempt++)); do
     if [[ -f $QEMU_NETWORK_DIRECTORY/failed ]]; then
@@ -53,7 +53,7 @@ qemu_network_start() {
       fail 'The network helper could not start.'
     fi
     if [[ -f $QEMU_NETWORK_DIRECTORY/ready && -S $QEMU_NETWORK_DIRECTORY/network.sock ]]; then
-      QEMU_NETWORK_NETDEV="stream,id=omarchy-net,server=off,addr.type=unix,addr.path=$QEMU_NETWORK_DIRECTORY/network.sock"
+      QEMU_NETWORK_NETDEV="stream,id=vm-net,server=off,addr.type=unix,addr.path=$QEMU_NETWORK_DIRECTORY/network.sock"
       return 0
     fi
     sleep 0.1

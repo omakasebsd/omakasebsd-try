@@ -40,7 +40,7 @@ struct NetworkServiceLayoutTests {
         try bundle.add(bundle.layout.fullAppJob)
         try bundle.addKitRuntime()
         #expect(bundle.layout.registration == .thisApp)
-        #expect(bundle.layout.bridgedNetwork(productName: "Try Omarchy", check: { _, _ in
+        #expect(bundle.layout.bridgedNetwork(productName: "Try OmakaseBSD", check: { _, _ in
             Issue.record("the full app checks its daemon as it registers it"); return nil
         }) == .available)
     }
@@ -51,8 +51,8 @@ struct NetworkServiceLayoutTests {
         try bundle.add(bundle.layout.kitJob)
         try bundle.add(bundle.layout.client)
         #expect(bundle.layout.registration == .unavailable)
-        #expect(bundle.layout.bridgedNetwork(productName: "Omarchy Installer", check: { _, _ in nil })
-            == .unavailable("Bridged networking is not available in Omarchy Installer."))
+        #expect(bundle.layout.bridgedNetwork(productName: "OmakaseBSD Installer", check: { _, _ in nil })
+            == .unavailable("Bridged networking is not available in OmakaseBSD Installer."))
         try bundle.add(bundle.layout.daemon)
         #expect(bundle.layout.registration == .embeddingApp)
     }
@@ -62,12 +62,12 @@ struct NetworkServiceLayoutTests {
         defer { bundle.remove() }
         try bundle.addKitRuntime()
         var asked: [URL] = []
-        #expect(bundle.layout.bridgedNetwork(productName: "Omarchy Installer", check: { client, resources in
+        #expect(bundle.layout.bridgedNetwork(productName: "OmakaseBSD Installer", check: { client, resources in
             asked = [client, resources]; return nil
         }) == .available)
         #expect(asked == [bundle.layout.client, bundle.layout.resources].compactMap { $0 })
-        #expect(bundle.layout.bridgedNetwork(productName: "Omarchy Installer", check: { _, _ in "unavailable" })
-            == .unavailable("Omarchy Installer has not set up its networking helper, or macOS has not approved it, so bridged networking is unavailable."))
+        #expect(bundle.layout.bridgedNetwork(productName: "OmakaseBSD Installer", check: { _, _ in "unavailable" })
+            == .unavailable("OmakaseBSD Installer has not set up its networking helper, or macOS has not approved it, so bridged networking is unavailable."))
     }
 
     @Test func theCheckRunsTheBundledClient() throws {
@@ -93,37 +93,37 @@ struct NetworkServiceLayoutTests {
         let bundle = try Bundle()
         defer { bundle.remove() }
         func controls(started: BridgedNetworkAvailability?, current: BridgedNetworkAvailability? = nil,
-                      productName: String = "Omarchy Installer") -> NetworkServiceControls {
+                      productName: String = "OmakaseBSD Installer") -> NetworkServiceControls {
             NetworkServiceControls.forRunMode(layout: bundle.layout, productName: productName,
                                               started: { started }, current: { current })
         }
         let missing = controls(started: nil)
         #expect(missing.repair == nil && missing.remove == nil && !missing.isReady())
-        #expect(missing.status() == "Bridged networking is not available in Omarchy Installer.")
+        #expect(missing.status() == "Bridged networking is not available in OmakaseBSD Installer.")
 
         try bundle.addKitRuntime()
         let shared = controls(started: nil)
         #expect(shared.repair == nil && !shared.isReady())
-        #expect(shared.status().hasPrefix("Omarchy Installer sets up the networking helper."))
+        #expect(shared.status().hasPrefix("OmakaseBSD Installer sets up the networking helper."))
         let failed = controls(started: .unavailable("Not approved."))
         #expect(failed.status() == "Not approved." && !failed.isReady())
         let ready = controls(started: .available)
         #expect(ready.status() == "Networking helper ready" && ready.isReady())
         let registeredSince = controls(started: .unavailable("Not approved."), current: .available)
-        #expect(registeredSince.status() == "Networking helper ready. Omarchy uses it from the next start.")
+        #expect(registeredSince.status() == "Networking helper ready. OmakaseBSD uses it from the next start.")
         #expect(registeredSince.isReady())
         let removedSince = controls(started: .available, current: .unavailable("Not registered."))
         #expect(removedSince.status() == "Not registered." && !removedSince.isReady())
 
         var current: BridgedNetworkAvailability?
-        let live = NetworkServiceControls.forRunMode(layout: bundle.layout, productName: "Omarchy Installer",
+        let live = NetworkServiceControls.forRunMode(layout: bundle.layout, productName: "OmakaseBSD Installer",
                                                      started: { nil }, current: { current })
         #expect(!live.isReady())
         current = .available
         #expect(live.isReady())
 
         try bundle.add(bundle.layout.fullAppJob)
-        let fullApp = controls(started: nil, productName: "Try Omarchy")
+        let fullApp = controls(started: nil, productName: "Try OmakaseBSD")
         #expect(fullApp.repair != nil && fullApp.remove != nil)
     }
 }

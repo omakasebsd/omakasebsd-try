@@ -34,7 +34,7 @@ def build_version(root: Path) -> dict[str, str] | None:
     return {
         "CFBundleShortVersionString": release.group(1) if release else "0.0.0",
         "CFBundleVersion": git("rev-list", "--count", "HEAD"),
-        "TryOmarchyBuildDescribe": describe,
+        "TryOmakaseBSDBuildDescribe": describe,
     }
 
 
@@ -48,10 +48,10 @@ def main() -> None:
     version = build_version(args.root)
 
     if args.require_release:
-        if version and version["TryOmarchyBuildDescribe"].endswith("-dirty"):
+        if version and version["TryOmakaseBSDBuildDescribe"].endswith("-dirty"):
             raise ValueError("the worktree must be clean before building a signed app")
         if not version or re.fullmatch(
-            r"v[0-9]+\.[0-9]+\.[0-9]+", version["TryOmarchyBuildDescribe"]
+            r"v[0-9]+\.[0-9]+\.[0-9]+", version["TryOmakaseBSDBuildDescribe"]
         ) is None:
             raise ValueError("HEAD must carry an exact vX.Y.Z release tag")
     elif version is None:

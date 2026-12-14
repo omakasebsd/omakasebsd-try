@@ -7,7 +7,7 @@
 #include <xpc/xpc.h>
 
 #ifndef NETWORK_SERVICE_NAME
-#define NETWORK_SERVICE_NAME "dev.tryomarchy.network"
+#define NETWORK_SERVICE_NAME "org.omakasebsd.network"
 #endif
 #include "payload-check.h"
 
@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
                 char actual[PATH_MAX], expected[PATH_MAX];
                 if (location && realpath(location, actual) && realpath(argv[2], expected) && !strcmp(actual, expected) &&
                     matches_payload(expected, "socket_vmnet", xpc_dictionary_get_string(reply, "server_sha256")) &&
-                    matches_payload(expected, "omarchy-network-supervisor", xpc_dictionary_get_string(reply, "supervisor_sha256"))) result = 0;
+                    matches_payload(expected, "omakasebsd-network-supervisor", xpc_dictionary_get_string(reply, "supervisor_sha256"))) result = 0;
                 else fprintf(stderr, "The approved networking helper belongs to another app copy or an older build. Shut down bridged VMs and use Set Up / Repair Networking from this app.\n");
             } else { if (stage) puts(stage); result = 0; }
         } else fprintf(stderr, "Networking service unavailable or this app build is not authorized. Use Set Up / Repair Networking in the launch menu.\n");

@@ -188,15 +188,6 @@ def patched_source() -> str:
 
 
 class MappedSectionsTests(unittest.TestCase):
-    def test_pinned_and_applied_after_memory_reclaim(self):
-        builder = BUILDER.read_text()
-        digest = re.search(r'^mapped_sections_patch_sha256=([a-f0-9]{64})$', builder, re.M)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), digest[1])
-        self.assertIn('"$mapped_sections_patch" "$mapped_sections_patch_sha256"', builder)
-        reclaim = builder.index('patch -d "$source_dir" -p1 -f -i "$memory_reclaim_patch"')
-        mapped = builder.index('patch -d "$source_dir" -p1 -f -i "$mapped_sections_patch"')
-        self.assertLess(reclaim, mapped)
-
     def test_only_mapped_sections_are_unmapped(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)

@@ -69,7 +69,7 @@ def split(image: Path, factory: dict, base_url: str, output: Path, part_bytes: i
         raise ValueError("the image needs more than 64 parts; raise the part size")
     return {
         "format": 1,
-        "kind": "try-omarchy-factory-download",
+        "kind": "omakasebsd-try-factory-download",
         "identity": identity,
         "image": {"bytes": sum(part["bytes"] for part in parts), "sha256": expected},
         "parts": parts,

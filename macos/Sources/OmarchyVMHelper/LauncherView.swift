@@ -26,7 +26,7 @@ struct LauncherActions {
 extension LauncherPane {
     var icon: SettingIcon {
         switch self {
-        case .home: .omarchy
+        case .home: .appIcon
         case .permissions: SettingIcon("hand.raised.fill", .blue)
         case .sharing: SettingIcon("cable.connector", .gray)
         case .network: SettingIcon("network", .blue)
@@ -93,7 +93,7 @@ struct LauncherView: View {
                         if state.isRunning {
                             Text("Done")
                         } else {
-                            Label("Launch Omarchy", systemImage: "play.fill")
+                            Label("Launch OmakaseBSD", systemImage: "play.fill")
                         }
                     }
                     .disabled(!state.launchEnabled)
@@ -189,7 +189,7 @@ private struct HomePane: View {
         Form {
             Section {
                 HStack(alignment: .center, spacing: 22) {
-                    OmarchyAppTile(size: 104)
+                    AppIconTile(size: 104)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(state.productName)
@@ -211,7 +211,7 @@ private struct HomePane: View {
                 } header: {
                     Text("Get Started")
                 } footer: {
-                    SectionNote("Omarchy runs without this, but Command won’t work as Super inside it.")
+                    SectionNote("OmakaseBSD runs without this, but Command won’t work as Super inside it.")
                 }
             }
 
@@ -250,7 +250,7 @@ private struct HomePane: View {
         Group {
             if state.isRunning {
                 if state.shutdownInProgress {
-                    Text("Waiting for Omarchy to shut down. Finish saving your work inside Omarchy.")
+                    Text("Waiting for OmakaseBSD to shut down. Finish saving your work inside OmakaseBSD.")
                 } else {
                     HStack(spacing: 6) {
                         Circle().fill(.green).frame(width: 7, height: 7)
@@ -277,7 +277,7 @@ private struct HomePane: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!state.launchEnabled)
                 .accessibilityIdentifier("launch-button")
-            Button("Restart Omarchy…", action: actions.restart)
+            Button("Restart OmakaseBSD…", action: actions.restart)
                 .controlSize(.large)
                 .disabled(!state.runningActionsEnabled)
                 .accessibilityIdentifier("restart-vm-button")
@@ -304,7 +304,7 @@ private struct HomePane: View {
 
     private var launchButton: some View {
         Button(action: actions.launchOrDone) {
-            Label("Launch Omarchy", systemImage: "play.fill")
+            Label("Launch OmakaseBSD", systemImage: "play.fill")
                 .padding(.horizontal, 8)
         }
         .buttonStyle(.borderedProminent)
@@ -386,7 +386,7 @@ private struct PermissionsSection: View {
     }
 }
 
-/// Requests that bring the Mac keyboard into Omarchy, shared by Home and the
+/// Requests that bring the Mac keyboard into OmakaseBSD, shared by Home and the
 /// first-launch prompt.
 private struct PermissionRows: View {
     let state: LauncherState
@@ -400,7 +400,7 @@ private struct PermissionRows: View {
                 SettingRow(
                     icon: SettingIcon("keyboard.fill", .blue),
                     title: "Accessibility",
-                    detail: ["Use Super shortcuts and your full Mac keyboard inside Omarchy."]
+                    detail: ["Use Super shortcuts and your full Mac keyboard inside OmakaseBSD."]
                 ) {
                     PermissionControl(presentation: state.accessibility, action: actions.accessibilityAction)
                 }
@@ -417,12 +417,12 @@ private struct PermissionPromptSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 8) {
-                OmarchyAppTile(size: 64)
+                AppIconTile(size: 64)
                     .accessibilityHidden(true)
                 Text("Get the Full Experience")
                     .font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                Text("Allow Accessibility so Command works as Super inside Omarchy. You can change it anytime in Permissions.")
+                Text("Allow Accessibility so Command works as Super inside OmakaseBSD. You can change it anytime in Permissions.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -444,7 +444,7 @@ private struct PermissionPromptSheet: View {
                 Button("Cancel", action: actions.dismissPermissionPrompt)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                Button(state.pendingPermissions.isEmpty ? "Launch Omarchy" : "Launch Anyway", action: actions.launchAnyway)
+                Button(state.pendingPermissions.isEmpty ? "Launch OmakaseBSD" : "Launch Anyway", action: actions.launchAnyway)
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("permission-prompt-launch")
             }
@@ -503,7 +503,7 @@ private struct SharingSection: View {
                 }
             }
         } footer: {
-            SectionNote("Changes apply the next time Omarchy starts.")
+            SectionNote("Changes apply the next time OmakaseBSD starts.")
         }
         .disabled(!state.settingsEnabled)
     }
@@ -541,7 +541,7 @@ private struct NetworkSection: View {
                     .disabled(state.networkIsBridged)
             }
         } footer: {
-            SectionNote("Changes apply the next time Omarchy starts.")
+            SectionNote("Changes apply the next time OmakaseBSD starts.")
         }
         .disabled(!state.settingsEnabled)
     }
@@ -588,7 +588,7 @@ private struct VirtualMachineSection: View {
                 }
             }
         } footer: {
-            SectionNote("Resource changes apply the next time Omarchy starts.")
+            SectionNote("Resource changes apply the next time OmakaseBSD starts.")
         }
     }
 }
@@ -623,7 +623,7 @@ private struct StartupSection: View {
             SettingRow(
                 icon: SettingIcon("forward.fill", .orange),
                 title: "Skip Launcher",
-                detail: ["Launch Omarchy with your saved settings. Hold Option while opening the app to show the launcher."]
+                detail: ["Launch OmakaseBSD with your saved settings. Hold Option while opening the app to show the launcher."]
             ) {
                 LauncherSwitch("Skip Launcher", isOn: state.startAutomatically, set: actions.setStartAutomatically)
             }
@@ -650,7 +650,7 @@ private struct ResetSection: View {
                     .accessibilityIdentifier("reset-settings-button")
             }
         } footer: {
-            SectionNote("To start over with a fresh Omarchy, delete the VM in Manage VMs.")
+            SectionNote("To start over with a fresh OmakaseBSD, delete the VM in Manage VMs.")
         }
     }
 }

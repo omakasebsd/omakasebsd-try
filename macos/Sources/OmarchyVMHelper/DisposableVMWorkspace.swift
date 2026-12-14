@@ -8,7 +8,7 @@ final class DisposableVMWorkspace {
     func prepare() throws -> URL {
         if let directory { return directory }
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("try-omarchy-disposable-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("omakasebsd-try-disposable-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: false,
             attributes: [.posixPermissions: 0o700]

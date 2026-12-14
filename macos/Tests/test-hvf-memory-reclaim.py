@@ -14,13 +14,6 @@ PATCH = ROOT / 'macos/patches/qemu-hvf-free-page-reclaim.patch'
 
 
 class MemoryReclaimTests(unittest.TestCase):
-    def test_pinned_patch(self):
-        builder = (ROOT / 'macos/build-qemu-gpu-runtime.sh').read_text()
-        digest = re.search(r'^memory_reclaim_patch_sha256=([a-f0-9]{64})$', builder, re.M)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), digest[1])
-        self.assertIn('"$memory_reclaim_patch" "$memory_reclaim_patch_sha256"', builder)
-        self.assertIn('patch -d "$source_dir" -p1 -f -i "$memory_reclaim_patch"', builder)
-
     def test_reclaims_only_reported_private_ram_and_preserves_neighbors(self):
         added = '\n'.join(line[1:] for line in PATCH.read_text().splitlines()
                           if line.startswith('+') and not line.startswith('+++'))

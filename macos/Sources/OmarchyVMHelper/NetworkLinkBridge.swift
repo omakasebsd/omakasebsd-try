@@ -113,7 +113,7 @@ enum NetworkLinkBridge {
             do {
                 let snapshot = try NetworkLinkStateReader.read(path: statusPath)
                 try reducer.apply(snapshot, connectionFactory: {
-                    try QMPConnection(socketPath: qmpSocketPath, identifierPrefix: "omarchy-network-link", expectedPeerPID: targetPID)
+                    try QMPConnection(socketPath: qmpSocketPath, identifierPrefix: "omakasebsd-network-link", expectedPeerPID: targetPID)
                 }, isTargetAlive: { identity.isStillRunning })
                 lastError = nil
             } catch {

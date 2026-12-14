@@ -5,7 +5,7 @@ let package = Package(
     name: "OmarchyVMHelper",
     platforms: [.macOS("15.0")],
     products: [
-        .executable(name: "omarchy-vm-helper", targets: ["OmarchyVMHelper"]),
+        .executable(name: "omakasebsd-vm-helper", targets: ["OmarchyVMHelper"]),
     ],
     targets: [
         .executableTarget(name: "OmarchyVMHelper"),

@@ -10,12 +10,12 @@ enum QEMUGPUStorageOption: String, Equatable {
 /// Build-only controls and user-facing integration values must never leak
 /// into an ordinary app launch or a storage reset through the parent process.
 enum QEMUGPURuntimeEnvironment {
-    static let inspectOnlyKey = "OMARCHY_QEMU_GPU_INSPECT_ONLY"
-    static let dryRunKey = "OMARCHY_QEMU_GPU_DRY_RUN"
+    static let inspectOnlyKey = "OMAKASEBSD_VM_INSPECT_ONLY"
+    static let dryRunKey = "OMAKASEBSD_VM_DRY_RUN"
     /// Where a session-only storage folder clones the decompressed factory from.
-    static let factoryCacheKey = "OMARCHY_QEMU_GPU_FACTORY_CACHE"
+    static let factoryCacheKey = "OMAKASEBSD_VM_FACTORY_CACHE"
     /// The downloaded compressed factory, for an app that does not carry it.
-    static let factoryImageKey = "OMARCHY_QEMU_GPU_FACTORY_IMAGE"
+    static let factoryImageKey = "OMAKASEBSD_VM_FACTORY_IMAGE"
 
     static func sanitizedForLaunch(_ base: [String: String]) -> [String: String] {
         var environment = base
@@ -43,7 +43,7 @@ enum QEMUGPURuntimeEnvironment {
 }
 
 enum QEMUGPUStorageSpaceEstimate {
-    private static let stateRootEnvironmentKey = "OMARCHY_QEMU_GPU_STATE_ROOT"
+    private static let stateRootEnvironmentKey = "OMAKASEBSD_VM_STATE_ROOT"
 
     /// Resolution order is the environment override, then the stored
     /// preference, then Application Support. The override stays first because
@@ -67,12 +67,12 @@ enum QEMUGPUStorageSpaceEstimate {
             in: .userDomainMask
         ).first else { return nil }
         return applicationSupport
-            .appendingPathComponent("Try Omarchy", isDirectory: true)
+            .appendingPathComponent("Try OmakaseBSD", isDirectory: true)
             .standardizedFileURL
     }
 
     /// A chosen workspace is the state root itself, exactly as the launcher
-    /// script treats `OMARCHY_QEMU_GPU_STATE_ROOT`. Only the default location
+    /// script treats `OMAKASEBSD_VM_STATE_ROOT`. Only the default location
     /// carries the historical `VM/v1` suffix.
     static func storageRootURL(
         environment: [String: String] = ProcessInfo.processInfo.environment,
@@ -212,7 +212,7 @@ enum QEMUGPUStorageSpaceEstimate {
     static func factoryMetrics(_ data: Data) -> BundledGuestMetrics? {
         guard data.count <= 65_536,
               let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              manifest["kind"] as? String == "upstream-shell-factory",
+              manifest["kind"] as? String == "omakasebsd-factory",
               (manifest["format"] as? NSNumber)?.intValue == 1,
               let disk = manifest["disk"] as? [String: Any],
               let identity = disk["sha256"] as? String,
@@ -306,7 +306,7 @@ struct QEMUGPULaunchRequest: Equatable {
 /// The launch script inside the app that holds the running helper.
 /// The app's folder can have any name, so a renamed copy still starts.
 enum QEMUGPULauncherPath {
-    static let helperPath = "Contents/MacOS/omarchy-vm-helper"
+    static let helperPath = "Contents/MacOS/omakasebsd-vm-helper"
     static let launcherName = "run-qemu-gpu.sh"
 
     static func resolve(bundleURL: URL = Bundle.main.bundleURL,
@@ -316,14 +316,14 @@ enum QEMUGPULauncherPath {
         guard standardizedBundle.pathExtension == "app",
               Darwin.lstat(standardizedBundle.path, &bundleInformation) == 0,
               bundleInformation.st_mode & S_IFMT == S_IFDIR else {
-            throw HelperError.io("Omarchy can start only from inside the app")
+            throw HelperError.io("OmakaseBSD can start only from inside the app")
         }
 
         let canonicalBundle = standardizedBundle.resolvingSymlinksInPath()
         let bundledHelper = canonicalBundle.appendingPathComponent(helperPath, isDirectory: false)
         guard let executableURL,
               executableURL.standardizedFileURL.resolvingSymlinksInPath().path == bundledHelper.path else {
-            throw HelperError.io("Omarchy can start only from the app's own helper")
+            throw HelperError.io("OmakaseBSD can start only from the app's own helper")
         }
         let resources = canonicalBundle
             .appendingPathComponent("Contents", isDirectory: true)
@@ -358,7 +358,7 @@ struct AccessibilityLaunchDecision: Equatable {
         case .unavailable:
             Self(
                 allowsLaunch: true,
-                warning: "Accessibility is not active yet; Omarchy will start without Command-to-Super mapping. The mapping becomes available on a later launch after macOS recognizes the grant."
+                warning: "Accessibility is not active yet; OmakaseBSD will start without Command-to-Super mapping. The mapping becomes available on a later launch after macOS recognizes the grant."
             )
         }
     }
@@ -647,7 +647,7 @@ final class QEMUGPUProcessSupervisor: @unchecked Sendable {
         let linePrefix = "[qemu-gpu] Ready. QMP: "
         guard line.hasPrefix(linePrefix) else { return nil }
         let path = String(line.dropFirst(linePrefix.count))
-        let pathPrefix = "/tmp/omarchy-qemu-gpu."
+        let pathPrefix = "/tmp/omakasebsd-vm."
         let pathSuffix = "/qmp.sock"
         guard path.hasPrefix(pathPrefix), path.hasSuffix(pathSuffix) else { return nil }
         let token = path

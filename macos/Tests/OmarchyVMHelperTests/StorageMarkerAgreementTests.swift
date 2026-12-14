@@ -25,7 +25,7 @@ struct StorageMarkerAgreementTests {
         ("empty", "", 0o600),
         ("whitespace padded", " \(token) \n", 0o600),
         ("trailing carriage return", "\(token)\r\n", 0o600),
-        ("wrong token", "omarchy-qemu-storage-root-v2\n", 0o600),
+        ("wrong token", "omakasebsd-vm-storage-root-v2\n", 0o600),
         ("token prefix", "\(token)-extra\n", 0o600),
         ("group readable", "\(token)\n", 0o640),
         ("world readable", "\(token)\n", 0o644),

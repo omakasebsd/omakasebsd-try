@@ -27,13 +27,6 @@ def patched_cocoa_hunks():
 
 
 class CocoaNoConsoleTests(unittest.TestCase):
-    def test_build_uses_verified_patch(self):
-        builder = (ROOT / "macos/build-qemu-gpu-runtime.sh").read_text()
-        digest = hashlib.sha256(PATCH.read_bytes()).hexdigest()
-        self.assertIn(f"texture_patch_sha256={digest}", builder)
-        self.assertIn('"$texture_patch" "$texture_patch_sha256"', builder)
-        self.assertIn('patch -d "$source_dir" -p1 -f -i "$texture_patch"', builder)
-
     def test_startup_without_console(self):
         # Compile the patched statements that run before the controller is
         # created. With no console they must not reach qemu_console_surface();

@@ -20,7 +20,7 @@ final class QMPConnection: @unchecked Sendable {
 
     private let descriptor: Int32
     private let identifierPrefix: String
-    private let queue = DispatchQueue(label: "dev.tryomarchy.qmp-connection", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "org.omakasebsd.qmp-connection", qos: .userInteractive)
     private var nextIdentifier: UInt64 = 1
     private var closed = false
 

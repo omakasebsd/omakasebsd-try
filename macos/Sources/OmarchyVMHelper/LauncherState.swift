@@ -12,7 +12,7 @@ enum LauncherPane: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
-/// A Mac permission Omarchy works best with. Home asks for the unanswered
+/// A Mac permission OmakaseBSD works best with. Home asks for the unanswered
 /// ones, and the first launch offers them once more.
 enum LauncherPermission: String, CaseIterable, Identifiable {
     case accessibility
@@ -156,7 +156,7 @@ final class LauncherState {
         return permissions
     }
 
-    /// Home walks a new user through these until Omarchy first boots; after
+    /// Home walks a new user through these until OmakaseBSD first boots; after
     /// that they live in Permissions.
     var getStartedPermissions: [LauncherPermission] {
         firstBootCompleted ? [] : pendingPermissions
@@ -176,8 +176,8 @@ final class LauncherState {
                 kind: .usb,
                 title: "USB device",
                 detail: usbDeviceState.hasUnsafeLocation
-                    ? "Cannot safely select this USB port. Omarchy will start without it."
-                    : "Not connected at the selected USB port. Omarchy will start without it."
+                    ? "Cannot safely select this USB port. OmakaseBSD will start without it."
+                    : "Not connected at the selected USB port. OmakaseBSD will start without it."
             ))
         }
         return items
@@ -188,7 +188,7 @@ final class LauncherState {
             + (pane == .permissions ? unansweredPermissionCount : 0)
     }
 
-    /// Once Omarchy has booted, only missing Accessibility keeps asking.
+    /// Once OmakaseBSD has booted, only missing Accessibility keeps asking.
     private var unansweredPermissionCount: Int {
         firstBootCompleted ? (accessibility.isGranted ? 0 : 1) : pendingPermissions.count
     }
@@ -235,7 +235,7 @@ final class LauncherState {
             return ("Shared (NAT) · Uses your Mac’s connection", nil)
         }
         let warning = !bridgeAvailable
-            ? "Adapter unavailable — Omarchy will start offline"
+            ? "Adapter unavailable — OmakaseBSD will start offline"
             : (serviceEnabled ? nil : "Networking helper setup required")
         return ("Bridged via \(network.interface)", warning)
     }

@@ -100,18 +100,6 @@ class CocoaMultiDisplayTests(unittest.TestCase):
                       "                [heads[i].view raiseAllKeys];", added)
         self.assertNotIn("[heads[0].view raiseAllKeys];", added)
 
-    def test_layout_and_gpu_id_are_the_launchers(self) -> None:
-        added = "\n".join(patch_lines("+"))
-        launcher = LAUNCHER.read_text(encoding="utf-8")
-        self.assertIn('getenv("TRYOMARCHY_DISPLAY_LAYOUT")', added)
-        self.assertIn("export TRYOMARCHY_DISPLAY_LAYOUT=$display_layout", launcher)
-        self.assertIn('qemu_console_lookup_by_device_name("omarchy-gpu", i, NULL)', added)
-        self.assertIn("virtio-gpu-gl-pci,id=omarchy-gpu,max_outputs=$display_count,xres=$gpu_xres,yres=$gpu_yres,", launcher)
-        # Head N-1 shows Virtual-N: the same names the guest's host-config reads.
-        self.assertIn('sscanf(entries[i], "Virtual-%u:%dx%d%n", &output, &x, &y, &end)', added)
-        self.assertIn("placement='Virtual-[1-9][0-9]?:[0-9]{1,5}x[0-9]{1,5}'",
-                      HOST_CONFIG.read_text(encoding="utf-8"))
-
     def test_pointer_keeps_pixel_precision_on_a_desktop_in_points(self) -> None:
         added = "\n".join(patch_lines("+"))
         for axis in ("X", "Y"):
@@ -213,21 +201,6 @@ int main(void)
                 check=True,
             )
             subprocess.run([str(binary)], check=True)
-
-    def test_builder_verifies_exact_patch_after_every_cocoa_patch(self) -> None:
-        builder = BUILDER.read_text(encoding="utf-8")
-        expected = re.search(r"^multi_display_patch_sha256=([a-f0-9]{64})$", builder, re.M)
-        self.assertIsNotNone(expected)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), expected.group(1))
-        apply = 'patch -d "$source_dir" -p1 -f -i "$multi_display_patch"'
-        self.assertIn(apply, builder)
-        # Its context is every other Cocoa patch's ui/cocoa.m but the
-        # guest-layout, host-shortcuts and release-key patches, made against this one.
-        cocoa = re.findall(r'^patch -d "\$source_dir" -p1 -f -i "\$([a-z_]+)"$', builder, re.M)
-        self.assertEqual(cocoa[-4:], ["multi_display_patch", "guest_layout_patch", "host_shortcuts_patch",
-                                      "release_key_patch"])
-        self.assertGreater(cocoa.index("multi_display_patch"), cocoa.index("command_chord_patch"))
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -24,11 +24,6 @@ def method(source, marker):
 
 
 class KeyboardFocusTests(unittest.TestCase):
-    def test_build_verifies_capture_patch(self):
-        builder = (ROOT / 'macos/build-qemu-gpu-runtime.sh').read_text()
-        digest = hashlib.sha256(PATCH.read_bytes()).hexdigest()
-        self.assertIn(f'full_grab_patch_sha256={digest}', builder)
-
     @unittest.skipUnless(platform.system() == 'Darwin', 'requires Objective-C Foundation')
     def test_host_keeps_keyboard_after_focus_changes(self):
         added = '\n'.join(line[1:] for line in PATCH.read_text().splitlines()

@@ -9,7 +9,7 @@ enum MemoryPolicy {
     static let minimumMemoryMiB = 2048
     static let hostHeadroomMiB = 4096
     static let recommendedHostHeadroomMiB = 8192
-    static let environmentKey = "OMARCHY_QEMU_GPU_MEMORY_MIB"
+    static let environmentKey = "OMAKASEBSD_VM_MEMORY_MIB"
 
     static func hostMemoryMiB() -> Int {
         Int(ProcessInfo.processInfo.physicalMemory / (1024 * 1024))

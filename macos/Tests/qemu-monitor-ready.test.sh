@@ -5,7 +5,7 @@
 # the helper itself runs with an unusable Python on PATH.
 set -euo pipefail
 macos_dir=$(cd "$(dirname "$0")/.." && pwd -P)
-helper="$macos_dir/.build/debug/omarchy-vm-helper"
+helper="$macos_dir/.build/debug/omakasebsd-vm-helper"
 [[ -x $helper ]] || { echo 'Build the native helper with swift build first' >&2; exit 1; }
 scratch=$(mktemp -d '/private/tmp/qmp-ready.XXXXXX')
 trap 'rm -rf "$scratch"' EXIT

@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a problem with Try Omarchy
+about: Report a problem with Try OmakaseBSD
 title: ''
 labels: ''
 assignees: ''
@@ -15,7 +15,7 @@ assignees: ''
 ## What's wrong?
 
 <!-- What happened, and what did you expect? Does it happen in the Mac app or
-     inside Omarchy? Include steps to reproduce if you know them.
+     inside OmakaseBSD? Include steps to reproduce if you know them.
      Logs, screenshots, or a short recording are optional. -->
 
 ## System details

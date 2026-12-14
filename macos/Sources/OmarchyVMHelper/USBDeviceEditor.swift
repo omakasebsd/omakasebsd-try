@@ -1,6 +1,6 @@
 import AppKit
 
-/// Picks the single Mac USB device Omarchy may take over on the next launch.
+/// Picks the single Mac USB device OmakaseBSD may take over on the next launch.
 ///
 /// One device rather than "all devices": `usb-host` claims a device away from
 /// macOS for as long as the VM runs, so a blanket grant would hand the guest
@@ -32,7 +32,7 @@ final class USBDeviceEditor: NSObject {
 
         alert.messageText = "USB device"
         alert.icon = NativeSheetChrome.iconImage(symbol: "cable.connector", color: .systemGray)
-        alert.informativeText = "Experimental. The chosen device applies the next time you start Omarchy."
+        alert.informativeText = "Experimental. The chosen device applies the next time you start OmakaseBSD."
         alert.addButton(withTitle: "Save")
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.isEnabled = !choices.isEmpty
@@ -55,12 +55,12 @@ final class USBDeviceEditor: NSObject {
         detail.stringValue = choices.isEmpty
             ? "No USB devices are connected to this Mac. Plug one in, then open this panel again."
             : """
-                Omarchy can only take a device macOS does not already drive. Drives, keyboards, audio, video and iPhones appear in the VM \
+                OmakaseBSD can only take a device macOS does not already drive. Drives, keyboards, audio, video and iPhones appear in the VM \
                 without their data; macOS keeps them.
 
                 The choice stays with this USB port. After moving the device, choose it again.
 
-                Unplugging or replugging the device while Omarchy runs can freeze the window for up to 30 seconds.
+                Unplugging or replugging the device while OmakaseBSD runs can freeze the window for up to 30 seconds.
                 """
 
         let rows: [NSView] = [devices, detail]

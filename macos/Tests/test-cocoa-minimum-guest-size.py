@@ -133,22 +133,5 @@ int main(void)
         )
         self.assertIn("info.width_mm = 10 * MIN(255, MAX(1, (int)lround(", display)
 
-    def test_builder_verifies_exact_patch_after_dynamic_display(self) -> None:
-        builder = BUILDER.read_text(encoding="utf-8")
-        expected = re.search(
-            r"^minimum_guest_size_patch_sha256=([a-f0-9]{64})$", builder, re.M
-        )
-        self.assertIsNotNone(expected)
-        self.assertEqual(
-            hashlib.sha256(PATCH.read_bytes()).hexdigest(), expected.group(1)
-        )
-        apply = 'patch -d "$source_dir" -p1 -f -i "$minimum_guest_size_patch"'
-        self.assertIn(apply, builder)
-        self.assertLess(
-            builder.index('patch -d "$source_dir" -p1 -f -i "$display_patch"'),
-            builder.index(apply),
-        )
-
-
 if __name__ == "__main__":
     unittest.main()

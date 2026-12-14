@@ -157,12 +157,5 @@ int main(void)
         # Contacts start 25 mm apart; finger scrolling needs the 3.3 m sensor.
         self.assertAlmostEqual(2 * radius / 10, 25.0, delta=0.1)
 
-    def test_builder_verifies_exact_patch(self):
-        builder = (ROOT / "macos/build-qemu-gpu-runtime.sh").read_text()
-        expected = re.search(r"^pinch_patch_sha256=([a-f0-9]{64})$", builder, re.M)
-        self.assertIsNotNone(expected)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), expected[1])
-
-
 if __name__ == "__main__":
     unittest.main()

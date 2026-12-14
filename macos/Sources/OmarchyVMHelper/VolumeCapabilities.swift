@@ -39,7 +39,7 @@ enum VolumeProbeError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unreadable(let path):
-            "Try Omarchy could not read the disk that holds \(path)."
+            "Try OmakaseBSD could not read the disk that holds \(path)."
         }
     }
 }
@@ -86,7 +86,7 @@ struct URLVolumeProbe: VolumeProbing {
 /// case a chosen storage folder is refused even when empty, since writing
 /// `shell/` and `shell-factory/` directly onto a drive's top level would
 /// mean chmod-ing (or otherwise restructuring) the volume's mount point
-/// itself rather than a folder the user chose to dedicate to Omarchy.
+/// itself rather than a folder the user chose to dedicate to OmakaseBSD.
 protocol VolumeRootDetecting {
     func isVolumeRoot(_ url: URL) -> Bool
 }

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import OmarchyVMHelper
 
-/// The picker and the launcher must agree on what an Omarchy workspace looks
+/// The picker and the launcher must agree on what an OmakaseBSD workspace looks
 /// like. They are written in different languages and neither can import the
 /// other's constants, so the agreement is pinned here: if one side's marker
 /// name or token changes without the other, these fail rather than shipping a
@@ -21,7 +21,7 @@ struct StorageLocationContractTests {
     func defaultStateRoot() throws {
         let launcher = try source(named: "run-qemu-gpu.sh")
         #expect(launcher.contains(
-            "state_root=${\(StorageLocationPolicy.environmentKey):-\"$HOME/Library/Application Support/Try Omarchy/VM/v1\"}"
+            "state_root=${\(StorageLocationPolicy.environmentKey):-\"$HOME/Library/Application Support/Try OmakaseBSD/VM/v1\"}"
         ))
     }
 

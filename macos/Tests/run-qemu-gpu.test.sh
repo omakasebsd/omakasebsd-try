@@ -2,9 +2,8 @@
 #
 # Contract test for run-qemu-gpu.sh: a fake app bundle with shimmed QEMU,
 # helper and zstd, driven mostly through the dry-run path. Checks the UEFI
-# boot, the host-settings credential, the integration package offer, storage
-# layout, resets, disposable VMs, input validation and the progress lines the
-# app reads. Runs no VM.
+# boot, the OpenBSD devices, storage layout, resets, disposable VMs, input
+# validation and the progress lines the app reads. Runs no VM.
 
 set -euo pipefail
 # An unexpected failure (such as a launch whose error output is captured)
@@ -27,29 +26,25 @@ assert_not_contains() {
   [[ $1 != *"$2"* ]] || fail "expected output not to contain [$2]"
 }
 
-test_root=$(mktemp -d '/private/tmp/omarchy-qemu-test.XXXXXX')
+test_root=$(mktemp -d '/private/tmp/omakasebsd-vm-test.XXXXXX')
 stale_runs=()
 trap '/bin/rm -rf "$test_root" ${stale_runs[@]+"${stale_runs[@]}"}' EXIT HUP INT TERM
 
-app="$test_root/Try Omarchy.app"
+app="$test_root/Try OmakaseBSD.app"
 resources="$app/Contents/Resources"
 shims="$test_root/bin"
-mkdir -p "$app/Contents/MacOS" "$resources/guest" "$resources/guest-packages" "$resources/firmware" \
+mkdir -p "$app/Contents/MacOS" "$resources/guest" "$resources/firmware" \
   "$resources/runtime/bin" "$resources/scripts" "$shims"
 cp "$macos_dir/run-qemu-gpu.sh" "$macos_dir/qemu-port-forwarding.sh" "$macos_dir/qemu-networking.sh" \
   "$macos_dir/network-identity.py" "$resources/scripts/"
 chmod 755 "$resources/scripts/run-qemu-gpu.sh"
 
-cat >"$app/Contents/MacOS/omarchy-vm-helper" <<'SH'
+cat >"$app/Contents/MacOS/omakasebsd-vm-helper" <<'SH'
 #!/bin/bash
 case $1 in
   --host-keyboard-geometry) echo "${FAKE_KEYBOARD-jis}" ;;
   --host-caps-lock-input) printf '%s\n' "${FAKE_CAPS_LOCK_INPUT-}" ;;
-  --host-display-cutouts) printf '%s\n' "${FAKE_DISPLAY_CUTOUTS-3024x1964:64,2048x1330:44}" ;;
-  --host-display-layout) printf '%s\n' "${FAKE_DISPLAY_LAYOUT-Virtual-1:0x0}" ;;
-  --host-display-panel) printf '%s\n' "${FAKE_DISPLAY_PANEL-Virtual-1}" ;;
   --host-display-pixels) printf '%s\n' "${FAKE_DISPLAY_PIXELS-3024x1964}" ;;
-  --host-timezone) echo America/Sao_Paulo ;;
   --sparsify) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -58,20 +53,17 @@ SH
 # records every other invocation. It never starts: a real launch fails with
 # "QEMU exited before it was ready" after the storage work is done.
 write_qemu() { # extra-markers...
-  cat >"$resources/runtime/bin/Try Omarchy" <<SH
+  cat >"$resources/runtime/bin/Try OmakaseBSD" <<SH
 #!/bin/bash
-# TryOmarchy.icns OMARCHY_SDL_AUDIO_CONTROL_DIRECTORY guest_owner_uid $*
+# TryOmakaseBSD.icns OMAKASEBSD_PRODUCT_ICON HVF free-page backing replacement failed $*
 if [[ "\$*" == "-device help" ]]; then
-  for device in hda-micro intel-hda virtconsole virtserialport virtio-balloon-pci virtio-9p-pci \\
-    virtio-blk-pci virtio-gpu-gl-pci virtio-keyboard-pci virtio-net-pci virtio-rng-pci \\
-    virtio-serial-pci virtio-tablet-pci virtio-pinch-pci qemu-xhci usb-kbd usb-host; do
+  for device in bochs-display qemu-xhci usb-kbd usb-tablet virtio-balloon-pci virtio-blk-pci \\
+    virtio-net-pci virtio-rng-pci usb-host; do
     printf 'name "%s", bus PCI\n' "\$device"
   done
   exit 0
 fi
-# The nested-virtualization probe fails, as on M1/M2 Macs.
-[[ "\$*" == *"-qmp stdio"* ]] && exit 1
-printf '%s\n' "\$*" "TRYOMARCHY_DISPLAY_LAYOUT=\${TRYOMARCHY_DISPLAY_LAYOUT-unset}" >>"$test_root/qemu-invocations"
+printf '%s\n' "\$*" >>"$test_root/qemu-invocations"
 printf '%s -> %s\n' "\$0" "\$(readlink "\$0")" >>"$test_root/qemu-executables"
 info="\$(dirname "\$0")/../Info.plist"
 if [[ -f \$info ]]; then
@@ -81,7 +73,7 @@ if [[ -f \$info ]]; then
 fi
 exit 1
 SH
-  chmod 755 "$resources/runtime/bin/Try Omarchy"
+  chmod 755 "$resources/runtime/bin/Try OmakaseBSD"
 }
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes' 'media-keys=on|off' 'optional +ctrl, +opt, +shift or +cmd'
 # The fake factory is stored uncompressed; "decompressing" copies it.
@@ -115,23 +107,22 @@ case $* in
   *) exec /usr/sbin/sysctl "$@" ;;
 esac
 SH
-chmod 755 "$app/Contents/MacOS/omarchy-vm-helper" "$resources/runtime/bin/zstd" "$shims/codesign" "$shims/sysctl"
+chmod 755 "$app/Contents/MacOS/omakasebsd-vm-helper" "$resources/runtime/bin/zstd" "$shims/codesign" "$shims/sysctl"
 
-dd if=/dev/zero of="$resources/guest/omarchy-aarch64-edge.img.zst" bs=1048576 count=4 2>/dev/null
-sha=$(shasum -a 256 "$resources/guest/omarchy-aarch64-edge.img.zst" | cut -d' ' -f1)
+dd if=/dev/zero of="$resources/guest/omakasebsd-arm64.img.zst" bs=1048576 count=4 2>/dev/null
+sha=$(shasum -a 256 "$resources/guest/omakasebsd-arm64.img.zst" | cut -d' ' -f1)
 cat >"$resources/guest/factory.json" <<JSON
-{"format":1,"kind":"upstream-shell-factory","boot":"uefi-limine",
- "disk":{"path":"omarchy-aarch64-edge.img","bytes":4194304,"sha256":"$sha"},
- "compressed":{"path":"omarchy-aarch64-edge.img.zst","sha256":"$sha"}}
+{"format":1,"kind":"omakasebsd-factory","boot":"uefi",
+ "disk":{"path":"omakasebsd-arm64.img","bytes":4194304,"sha256":"$sha"},
+ "compressed":{"path":"omakasebsd-arm64.img.zst","sha256":"$sha"}}
 JSON
 printf 'firmware' >"$resources/firmware/edk2-aarch64-code.fd"
-printf 'package' >"$resources/guest-packages/try-omarchy-0.2.0-1-aarch64.pkg.tar.zst"
 
 state="$test_root/state"
 launch_env=()
 launch() { # args...
-  env PATH="$shims:$PATH" OMARCHY_QEMU_GPU_STATE_ROOT="$state" OMARCHY_QEMU_GPU_DRY_RUN=1 \
-    OMARCHY_QEMU_GPU_CPUS=4 OMARCHY_QEMU_GPU_MEMORY_MIB=2048 ${launch_env[@]+"${launch_env[@]}"} \
+  env PATH="$shims:$PATH" OMAKASEBSD_VM_STATE_ROOT="$state" OMAKASEBSD_VM_DRY_RUN=1 \
+    OMAKASEBSD_VM_CPUS=4 OMAKASEBSD_VM_MEMORY_MIB=2048 ${launch_env[@]+"${launch_env[@]}"} \
     "$resources/scripts/run-qemu-gpu.sh" "$@" 2>&1 | LC_ALL=C sed 's/\\//g'
   return "${PIPESTATUS[0]}"
 }
@@ -140,12 +131,12 @@ qemu_ran() {
 }
 
 # Inspect-only reports the factory identity and size for build-app.sh.
-record=$(env OMARCHY_QEMU_GPU_INSPECT_ONLY=1 "$resources/scripts/run-qemu-gpu.sh")
+record=$(env OMAKASEBSD_VM_INSPECT_ONLY=1 "$resources/scripts/run-qemu-gpu.sh")
 [[ $record == "$sha"$'\t'4194304 ]] || fail "unexpected inspect record: $record"
 
 # --- a first persistent launch creates the VM from the factory -----------------
-launch_env=(OMARCHY_QEMU_GPU_PORT_FORWARDS=tcp:2222:22 OMARCHY_QEMU_GPU_LOCALE=ja_JP.UTF-8 OMARCHY_QEMU_GPU_DISK_GIB=1)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_PORT_FORWARDS=tcp:2222:22 OMAKASEBSD_VM_DISK_GIB=1)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "[qemu-gpu] Launch phase: checking"
 assert_contains "$output" "[qemu-gpu] Launch phase: verifying"
 assert_contains "$output" "[qemu-gpu] Launch phase: preparing"
@@ -155,50 +146,32 @@ assert_contains "$output" "if=pflash,format=raw,file=$state/shell/efi-vars.fd"
 assert_contains "$output" "-boot menu=on,splash-time=0"
 assert_not_contains "$output" " -kernel "
 assert_not_contains "$output" " -append "
-assert_not_contains "$output" "dev.tryomarchy.fido.v2"
-host_settings='omarchy.qemu_virgl=1 omarchy.virgl_dual_source=1 tryomarchy.ssh_access=1 tryomarchy.keyboard=jis tryomarchy.display_cutouts=3024x1964:64,2048x1330:44 tryomarchy.locale=ja_JP.UTF-8 tryomarchy.timezone=America/Sao_Paulo'
-assert_contains "$output" "host settings: $host_settings"
-assert_contains "$output" "io.systemd.credential.binary:tryomarchy.host=$(printf '%s' "$host_settings" | base64 | tr -d '\n')"
-package=$(printf '%s' try-omarchy-0.2.0-1-aarch64.pkg.tar.zst | base64 | tr -d '\n')
-assert_contains "$output" "io.systemd.credential.binary:tryomarchy.package=$package"
-assert_contains "$output" "mount_tag=tryomarchy-packages"
 assert_contains "$output" "hostfwd=tcp:127.0.0.1:2222-:22"
-assert_contains "$output" "Nested virtualization is off"
 assert_not_contains "$output" "virtualization=on"
-assert_contains "$output" "-add-fd fd=9,set=77,opaque=omarchy-persistent-lock"
-# The app accepts only this QMP path shape (QEMUGPULauncher.qmpSocketPath).
-[[ $output =~ unix:/tmp/omarchy-qemu-gpu\.[A-Za-z0-9]{6}/qmp\.sock, ]] || fail "the QMP socket path is not one the app accepts"
-for port in 'nr=0,chardev=omarchy-hvc0' 'nr=1,chardev=omarchy-audio-bridge,name=dev.tryomarchy.audio' \
-  'nr=2,chardev=omarchy-clipboard-bridge,name=dev.tryomarchy.clipboard' \
-  'nr=3,chardev=omarchy-authentication-bridge,name=dev.tryomarchy.authentication' \
-  'nr=4,chardev=omarchy-camera-bridge,name=dev.tryomarchy.camera' 'nr=5,chardev=omarchy-guest-status,name=dev.tryomarchy.guest' \
-  'nr=6,chardev=omarchy-settings-bridge,name=dev.tryomarchy.settings' 'nr=7,chardev=omarchy-battery-bridge,name=dev.tryomarchy.battery' \
-  'nr=8,chardev=omarchy-timezone-bridge,name=dev.tryomarchy.timezone' \
-  'nr=9,chardev=omarchy-display-layout,name=dev.tryomarchy.display' \
-  'nr=10,chardev=omarchy-stay-awake,name=dev.tryomarchy.awake'; do
-  assert_contains "$output" "$port"
+assert_not_contains "$output" "-smbios"
+# The OpenBSD guest's devices: no virtio-gpu, virtio input, virtio-serial,
+# sound or 9p, which it has no drivers for.
+for device in 'bochs-display,id=vm-display,xres=3024,yres=1964,vgamem=32M,edid=on,romfile=' \
+  'usb-kbd,bus=vm-usb.0,id=vm-keyboard' 'usb-tablet,bus=vm-usb.0,id=vm-tablet' \
+  'virtio-blk-pci,drive=vm-root,serial=vm-root,bootindex=0' 'virtio-rng-pci,rng=vm-rng' \
+  '-device virtio-balloon-pci ' "-serial file:$state/shell/console.log"; do
+  assert_contains "$output" "$device"
 done
+for device in virtio-gpu virtio-keyboard virtio-tablet virtio-serial virtconsole virtio-9p intel-hda \
+  -audiodev -fsdev 'gl=on'; do
+  assert_not_contains "$output" "$device"
+done
+assert_contains "$output" "-add-fd fd=9,set=77,opaque=vm-persistent-lock"
+# The app accepts only this QMP path shape (QEMUGPULauncher.qmpSocketPath).
+[[ $output =~ unix:/tmp/omakasebsd-vm\.[A-Za-z0-9]{6}/qmp\.sock, ]] || fail "the QMP socket path is not one the app accepts"
 [[ -f $state/shell/disk.img && -f $state/shell/efi-vars.fd && -f $state/shell/vm.json && -f $state/shell-factory/$sha.img ]] ||
   fail "the persistent VM was not created"
 # A dry run never grows the disk.
 [[ $(stat -f %z "$state/shell/disk.img") == 4194304 ]] || fail "a dry run grew the disk"
 [[ $(stat -f %z "$state/shell/efi-vars.fd") == 67108864 ]] || fail "the variable store is not 64 MiB"
 [[ $(stat -f %Lp "$state/shell/disk.img") == 600 && $(stat -f %Lp "$state") == 700 ]] || fail "the VM is not private"
-[[ $(<"$state/.omarchy-qemu-storage") == omarchy-qemu-storage-root-v1 ]] || fail "no storage-root marker"
+[[ $(<"$state/.omakasebsd-vm-storage") == omakasebsd-vm-storage-root-v1 ]] || fail "no storage-root marker"
 qemu_ran && fail "a dry run started QEMU"
-
-# Opting in probes EL2 on macOS 26 or newer and falls back when the probe fails.
-cat >"$shims/sw_vers" <<'SH'
-#!/bin/bash
-echo 26.6.2
-SH
-chmod 755 "$shims/sw_vers"
-launch_env=(OMARCHY_QEMU_GPU_NESTED_VIRT=1)
-output=$(launch)
-assert_contains "$output" "Nested virtualization is unavailable"
-assert_not_contains "$output" "virtualization=on"
-rm "$shims/sw_vers"
-launch_env=()
 
 # QEMU's reboot, shutdown and monitor policy: one QMP controller, no debugger.
 [[ $(grep -o -- "-action reboot=reset,shutdown=poweroff" <<<"$output" | wc -l | tr -d ' ') == 1 ]] ||
@@ -208,8 +181,7 @@ assert_contains "$output" "-monitor none"
 for forbidden in -no-reboot -no-shutdown ' -gdb ' ' -s '; do
   assert_not_contains "$output" "$forbidden"
 done
-assert_contains "$output" "-device qemu-xhci,id=omarchy-usb,streams=off"
-assert_contains "$output" "-device usb-kbd,bus=omarchy-usb.0,id=omarchy-boot-keyboard"
+assert_contains "$output" "-device qemu-xhci,id=vm-usb,streams=off"
 assert_not_contains "$output" "usb-host"
 # Unset keeps the app's defaults: brightness, Mission Control, Spotlight,
 # Dictation, Do Not Disturb.
@@ -228,189 +200,96 @@ output=$(FAKE_KEYBOARD=iso FAKE_CAPS_LOCK_INPUT=hangul launch)
 assert_contains "$output" "Caps Lock input: hangul"
 output=$(FAKE_CAPS_LOCK_INPUT=hangul launch)
 assert_contains "$output" "Caps Lock input: caps-lock"
-output=$(FAKE_KEYBOARD=ansi FAKE_CAPS_LOCK_INPUT=other TRYOMARCHY_CAPS_LOCK=hangul launch)
+output=$(FAKE_KEYBOARD=ansi FAKE_CAPS_LOCK_INPUT=other OMAKASEBSD_CAPS_LOCK=hangul launch)
 assert_contains "$output" "Caps Lock input: caps-lock"
 
-# --- the camera housing reaches the guest only from a notched Mac --------------------
-output=$(FAKE_DISPLAY_CUTOUTS= launch)
-assert_contains "$output" "host settings: omarchy.qemu_virgl=1"
-assert_not_contains "$output" "tryomarchy.display_cutouts"
-output=$(TRYOMARCHY_NOTCH=0 launch)
-assert_not_contains "$output" "tryomarchy.display_cutouts"
-# The launcher's Camera notch setting, off.
-output=$(OMARCHY_QEMU_GPU_NOTCH=0 launch)
-assert_not_contains "$output" "tryomarchy.display_cutouts"
-output=$(OMARCHY_QEMU_GPU_NOTCH=1 launch)
-assert_contains "$output" "tryomarchy.display_cutouts=3024x1964:64,2048x1330:44"
-output=$(OMARCHY_QEMU_GPU_NOTCH=yes launch) && fail "an invalid notch setting launched"
-assert_contains "$output" "OMARCHY_QEMU_GPU_NOTCH must be 0 or 1"
-output=$(FAKE_DISPLAY_CUTOUTS='3024x1964:64 tryomarchy.ssh_from=any' launch)
-assert_contains "$output" "ignoring unexpected display cutouts"
-assert_not_contains "$(grep "host settings:" <<<"$output")" "tryomarchy.display_cutouts"
-assert_not_contains "$(grep "host settings:" <<<"$output")" "ssh_from"
-
 # --- the window, the Dock and the menus follow the product -----------------------------
-assert_contains "$output" " -name guest=Try Omarchy "
+assert_contains "$output" " -name guest=Try OmakaseBSD "
 assert_contains "$output" "Product icon: none"
-printf 'icon' >"$resources/TryOmarchy.icns"
+printf 'icon' >"$resources/TryOmakaseBSD.icns"
 printf 'icon' >"$test_root/Installer.icns"
-output=$(launch)
-assert_contains "$output" "Product icon: $resources/TryOmarchy.icns"
-output=$(OMARCHY_PRODUCT_NAME='Omarchy, Installer' OMARCHY_PRODUCT_ICON="$test_root/Installer.icns" launch)
-assert_contains "$output" "/product/Omarchy, Installer.app/Contents/MacOS/Omarchy, Installer -name guest=Omarchy,, Installer "
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
+assert_contains "$output" "Product icon: $resources/TryOmakaseBSD.icns"
+output=$(OMAKASEBSD_PRODUCT_NAME='OmakaseBSD, Installer' OMAKASEBSD_PRODUCT_ICON="$test_root/Installer.icns" launch)
+assert_contains "$output" "/product/OmakaseBSD, Installer.app/Contents/MacOS/OmakaseBSD, Installer -name guest=OmakaseBSD,, Installer "
 assert_contains "$output" "Product icon: $test_root/Installer.icns"
-output=$(OMARCHY_PRODUCT_NAME='Omarchy/Installer' launch)
-assert_contains "$output" "$resources/runtime/bin/Try Omarchy -name guest=Omarchy/Installer "
+output=$(OMAKASEBSD_PRODUCT_NAME='OmakaseBSD/Installer' launch)
+assert_contains "$output" "$resources/runtime/bin/Try OmakaseBSD -name guest=OmakaseBSD/Installer "
 # 64 flags are 512 bytes, over the 255-byte limit for a file name.
 flags=$(printf '\xf0\x9f\x87\xa7\xf0\x9f\x87\xb7%.0s' {1..64})
-output=$(OMARCHY_PRODUCT_NAME=$flags launch)
-assert_contains "$output" "$resources/runtime/bin/Try Omarchy -name "
+output=$(OMAKASEBSD_PRODUCT_NAME=$flags launch)
+assert_contains "$output" "$resources/runtime/bin/Try OmakaseBSD -name "
 assert_not_contains "$output" "/product/"
 # The bundle adds .app, so 252 bytes no longer fit.
 long_name=$(printf 'x%.0s' {1..252})
-output=$(OMARCHY_PRODUCT_NAME=$long_name launch)
-assert_contains "$output" "$resources/runtime/bin/Try Omarchy -name guest=$long_name "
-output=$(OMARCHY_PRODUCT_NAME='Omarchy & <Co>' launch)
-assert_contains "$output" "/product/Omarchy & <Co>.app/Contents/MacOS/Omarchy & <Co> -name "
+output=$(OMAKASEBSD_PRODUCT_NAME=$long_name launch)
+assert_contains "$output" "$resources/runtime/bin/Try OmakaseBSD -name guest=$long_name "
+output=$(OMAKASEBSD_PRODUCT_NAME='OmakaseBSD & <Co>' launch)
+assert_contains "$output" "/product/OmakaseBSD & <Co>.app/Contents/MacOS/OmakaseBSD & <Co> -name "
 for icon in Installer.icns "$test_root/missing.icns" "$test_root"; do
-  output=$(OMARCHY_PRODUCT_ICON=$icon launch) && fail "the product icon $icon was accepted"
-  assert_contains "$output" "OMARCHY_PRODUCT_ICON must be the absolute path of an icon file"
+  output=$(OMAKASEBSD_PRODUCT_ICON=$icon launch) && fail "the product icon $icon was accepted"
+  assert_contains "$output" "OMAKASEBSD_PRODUCT_ICON must be the absolute path of an icon file"
 done
-for name in ' Omarchy' 'Omarchy ' $'Omarchy\nInstaller'; do
-  output=$(OMARCHY_PRODUCT_NAME=$name launch) && fail "the product name [$name] was accepted"
-  assert_contains "$output" "OMARCHY_PRODUCT_NAME must be a single-line name"
+for name in ' OmakaseBSD' 'OmakaseBSD ' $'OmakaseBSD\nInstaller'; do
+  output=$(OMAKASEBSD_PRODUCT_NAME=$name launch) && fail "the product name [$name] was accepted"
+  assert_contains "$output" "OMAKASEBSD_PRODUCT_NAME must be a single-line name"
 done
-rm "$resources/TryOmarchy.icns"
-
-# --- an app without settings or Stay Awake leaves their ports out ---------------------
-output=$(OMARCHY_QEMU_GPU_BRIDGES='clipboard authentication camera battery timezone' launch)
-assert_not_contains "$output" "dev.tryomarchy.settings"
-assert_not_contains "$output" "dev.tryomarchy.awake"
-assert_contains "$output" "name=dev.tryomarchy.clipboard"
-output=$(OMARCHY_QEMU_GPU_BRIDGES='stay-awake' launch)
-assert_contains "$output" "name=dev.tryomarchy.awake"
-output=$(OMARCHY_QEMU_GPU_BRIDGES='clipboard network' launch) && fail "an unknown bridge launched"
-assert_contains "$output" "OMARCHY_QEMU_GPU_BRIDGES names an unknown bridge: network"
+rm "$resources/TryOmakaseBSD.icns"
 
 # --- a storage layout from a newer core is refused, not migrated --------------------
 cp "$state/shell/vm.json" "$test_root/vm.json"
-printf '{"format":2,"kind":"upstream-shell-vm"}\n' >"$state/shell/vm.json"
+printf '{"format":2,"kind":"omakasebsd-vm"}\n' >"$state/shell/vm.json"
 output=$(launch) && fail "an unknown storage layout launched"
 assert_contains "$output" "this VM uses a storage layout this version does not know"
 mv "$test_root/vm.json" "$state/shell/vm.json"
 
-# --- immersive mode gets one virtio-gpu head per Mac display ------------------------
-output=$(launch)
-assert_contains "$output" "virtio-gpu-gl-pci,id=omarchy-gpu,max_outputs=1,xres=3024,yres=1964,"
-# A window keeps the first mode of old; a bad answer or none does too.
-output=$(OMARCHY_QEMU_GPU_IMMERSIVE=0 launch)
-assert_contains "$output" "max_outputs=1,xres=1920,yres=1080,"
+# --- full screen starts at the main display's size, a window at 1920x1080 ---------------
+output=$(OMAKASEBSD_VM_IMMERSIVE=0 launch)
+assert_contains "$output" "bochs-display,id=vm-display,xres=1920,yres=1080,vgamem=16M,"
 for pixels in '' '3024x1964;reboot' '99999x1964' '30x20'; do
   output=$(FAKE_DISPLAY_PIXELS=$pixels launch)
-  assert_contains "$output" "xres=1920,yres=1080,"
+  assert_contains "$output" "xres=1920,yres=1080,vgamem=16M,"
 done
 assert_contains "$(FAKE_DISPLAY_PIXELS=99999x1964 launch)" "ignoring unexpected display size"
-output=$(launch)
-assert_not_contains "$output" "tryomarchy.display_layout"
-output=$(OMARCHY_QEMU_GPU_DISPLAYS=1 FAKE_DISPLAY_LAYOUT=Virtual-1:0x458,Virtual-2:1512x0 launch)
-assert_contains "$output" "virtio-gpu-gl-pci,id=omarchy-gpu,max_outputs=2,"
-assert_contains "$output" "tryomarchy.display_layout=Virtual-1:0x458,Virtual-2:1512x0 tryomarchy.display_panel=Virtual-1"
-# The panel is whichever output the helper names, as long as the layout has it.
-output=$(OMARCHY_QEMU_GPU_DISPLAYS=1 FAKE_DISPLAY_LAYOUT=Virtual-1:0x0,Virtual-2:248x1440 FAKE_DISPLAY_PANEL=Virtual-2 launch)
-assert_contains "$output" "tryomarchy.display_panel=Virtual-2"
-for panel in Virtual-3 HDMI-A-1 'Virtual-2 tryomarchy.ssh_from=any'; do
-  output=$(OMARCHY_QEMU_GPU_DISPLAYS=1 FAKE_DISPLAY_LAYOUT=Virtual-1:0x0,Virtual-2:248x1440 FAKE_DISPLAY_PANEL=$panel launch)
-  assert_contains "$output" "ignoring unexpected display panel"
-  assert_not_contains "$output" "display_panel"
-done
-output=$(OMARCHY_QEMU_GPU_DISPLAYS=1 FAKE_DISPLAY_LAYOUT=Virtual-1:0x0,Virtual-2:248x1440 FAKE_DISPLAY_PANEL= launch)
-assert_contains "$output" "tryomarchy.display_layout="
-assert_not_contains "$output" "display_panel"
-# A window, or the launcher's All Displays setting off or unset, keeps one head.
-output=$(OMARCHY_QEMU_GPU_DISPLAYS=1 FAKE_DISPLAY_LAYOUT=Virtual-1:0x458,Virtual-2:1512x0 OMARCHY_QEMU_GPU_IMMERSIVE=0 launch)
-assert_contains "$output" "max_outputs=1,"
-assert_not_contains "$output" "tryomarchy.display_layout"
-assert_not_contains "$output" "tryomarchy.display_panel"
-output=$(FAKE_DISPLAY_LAYOUT=Virtual-1:0x458,Virtual-2:1512x0 OMARCHY_QEMU_GPU_DISPLAYS=0 launch)
-assert_contains "$output" "max_outputs=1,"
-assert_not_contains "$output" "tryomarchy.display_layout"
-assert_not_contains "$output" "tryomarchy.display_panel"
-output=$(OMARCHY_QEMU_GPU_DISPLAYS=all launch) && fail "an invalid displays setting launched"
-assert_contains "$output" "OMARCHY_QEMU_GPU_DISPLAYS must be 0 or 1"
-output=$(FAKE_DISPLAY_LAYOUT=Virtual-1:0x458,Virtual-2:1512x0 launch)
-assert_contains "$output" "max_outputs=1,"
-assert_not_contains "$output" "tryomarchy.display_layout"
-# Anything but Virtual-1..4 placements, or more than four, is left out.
-for layout in 'Virtual-1:0x0,HDMI-A-1:1512x0' 'Virtual-1:0x0,Virtual-2:1512x0 tryomarchy.ssh_from=any' \
-  'Virtual-1:0x0,Virtual-2:1x0,Virtual-3:2x0,Virtual-4:3x0,Virtual-5:4x0'; do
-  output=$(OMARCHY_QEMU_GPU_DISPLAYS=1 FAKE_DISPLAY_LAYOUT=$layout launch)
-  assert_contains "$output" "ignoring unexpected display layout"
-  assert_contains "$output" "max_outputs=1,"
-  assert_not_contains "$(grep "host settings:" <<<"$output")" "display_layout"
-done
-output=$(OMARCHY_QEMU_GPU_DISPLAYS=1 FAKE_DISPLAY_LAYOUT= launch)
-assert_contains "$output" "max_outputs=1,"
-assert_not_contains "$output" "ignoring unexpected display layout"
+output=$(FAKE_DISPLAY_PIXELS=6016x3384 launch)
+assert_contains "$output" "xres=6016,yres=3384,vgamem=128M,"
 
-# --- the VM persists; the package offer can be turned off --------------------------
+# --- the VM persists ---------------------------------------------------------------
 printf 'guest data' | dd of="$state/shell/disk.img" conv=notrunc 2>/dev/null
-launch_env=(OMARCHY_SHELL_INSTALL_PACKAGE=)
-output=$(launch)
-[[ $(head -c 10 "$state/shell/disk.img") == 'guest data' ]] || fail "the persistent disk was replaced"
-assert_not_contains "$output" "tryomarchy.package"
-assert_not_contains "$output" "tryomarchy.ssh_access"
-assert_not_contains "$output" "Launch phase: preparing"
-
-# --- a VM from an earlier direct-boot version is attached read-only ----------------
-assert_not_contains "$output" "omarchy-previous"
-mkdir -p "$state/disks/current"
-printf 'old vm' >"$state/disks/current/rootfs.ext4"
 launch_env=()
-output=$(launch)
-assert_contains "$output" "id=omarchy-previous,file=$state/disks/current/rootfs.ext4,format=raw,media=disk,readonly=on"
-assert_contains "$output" "virtio-blk-pci,drive=omarchy-previous,serial=omarchy-previous"
-[[ $(<"$state/disks/current/rootfs.ext4") == 'old vm' ]] || fail "the previous VM's disk changed"
-assert_not_contains "$(launch --ephemeral)" "omarchy-previous"
-rm -rf "$state/disks"
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
+[[ $(head -c 10 "$state/shell/disk.img") == 'guest data' ]] || fail "the persistent disk was replaced"
+assert_not_contains "$output" "Launch phase: preparing"
 
 # --- a real launch grows the disk, keeps the lock and cleans up --------------------
 # One run directory belongs to a launcher that is gone, the other to this shell.
-dead=$(mktemp -d '/private/tmp/omarchy-qemu-gpu.XXXXXX')
-alive=$(mktemp -d '/private/tmp/omarchy-qemu-gpu.XXXXXX')
+dead=$(mktemp -d '/private/tmp/omakasebsd-vm.XXXXXX')
+alive=$(mktemp -d '/private/tmp/omakasebsd-vm.XXXXXX')
 stale_runs=("$dead" "$alive")
 printf 'run-qemu-gpu:v2:999999\n' >"$dead/.run-qemu-gpu.owner"
 printf 'run-qemu-gpu:v2:%s\n' "$$" >"$alive/.run-qemu-gpu.owner"
-launch_env=(OMARCHY_QEMU_GPU_DRY_RUN=0 OMARCHY_QEMU_GPU_DISK_GIB=1)
+launch_env=(OMAKASEBSD_VM_DRY_RUN=0 OMAKASEBSD_VM_DISK_GIB=1)
 output=$(launch) && fail "the fake QEMU launch succeeded"
 assert_contains "$output" "run-qemu-gpu: QEMU exited before it was ready"
 [[ $(stat -f %z "$state/shell/disk.img") == 1073741824 ]] || fail "the disk was not grown to 1 GiB"
 [[ ! -e $dead ]] || fail "a stale run directory was kept"
 [[ -d $alive ]] || fail "a live run directory was removed"
-work=$(sed -n 's/.*unix:\/tmp\/\(omarchy-qemu-gpu\.[A-Za-z0-9]*\)\/qmp.sock.*/\1/p' "$test_root/qemu-invocations" | head -1)
+work=$(sed -n 's/.*unix:\/tmp\/\(omakasebsd-vm\.[A-Za-z0-9]*\)\/qmp.sock.*/\1/p' "$test_root/qemu-invocations" | head -1)
 [[ -n $work && ! -e /private/tmp/$work ]] || fail "the run directory was not removed"
-[[ $(<"$test_root/qemu-executables") == "$resources/runtime/bin/Try Omarchy -> " ]] ||
-  fail "Try Omarchy did not start its QEMU directly"
+[[ $(<"$test_root/qemu-executables") == "$resources/runtime/bin/Try OmakaseBSD -> " ]] ||
+  fail "Try OmakaseBSD did not start its QEMU directly"
 # A smaller size never shrinks the disk. Another product starts QEMU from an
 # app bundle with its name, which the Dock shows.
 : >"$test_root/qemu-executables"
-launch_env=(OMARCHY_QEMU_GPU_DRY_RUN=0 OMARCHY_QEMU_GPU_DISK_GIB=1 OMARCHY_PRODUCT_NAME='Omarchy Installer')
+launch_env=(OMAKASEBSD_VM_DRY_RUN=0 OMAKASEBSD_VM_DISK_GIB=1 OMAKASEBSD_PRODUCT_NAME='OmakaseBSD Installer')
 launch >/dev/null && fail "the fake QEMU launch succeeded"
 [[ $(stat -f %z "$state/shell/disk.img") == 1073741824 ]] || fail "the disk changed size"
 product_start=$(head -1 "$test_root/qemu-executables")
-[[ $product_start =~ ^/private/tmp/omarchy-qemu-gpu\.[A-Za-z0-9]{6}/product/Omarchy\ Installer\.app/Contents/MacOS/Omarchy\ Installer\ -\>\ (.*)$ &&
-  ${BASH_REMATCH[1]} == "$resources/runtime/bin/Try Omarchy" ]] || fail "QEMU did not start under the product's name: $product_start"
-[[ $(tail -n +2 "$test_root/qemu-executables") == $'CFBundleExecutable=Omarchy Installer\nCFBundleName=Omarchy Installer\nCFBundleDisplayName=Omarchy Installer\nCFBundlePackageType=APPL' ]] ||
+[[ $product_start =~ ^/private/tmp/omakasebsd-vm\.[A-Za-z0-9]{6}/product/OmakaseBSD\ Installer\.app/Contents/MacOS/OmakaseBSD\ Installer\ -\>\ (.*)$ &&
+  ${BASH_REMATCH[1]} == "$resources/runtime/bin/Try OmakaseBSD" ]] || fail "QEMU did not start under the product's name: $product_start"
+[[ $(tail -n +2 "$test_root/qemu-executables") == $'CFBundleExecutable=OmakaseBSD Installer\nCFBundleName=OmakaseBSD Installer\nCFBundleDisplayName=OmakaseBSD Installer\nCFBundlePackageType=APPL' ]] ||
   fail "the product's app bundle does not name the product"
-assert_contains "$(<"$test_root/qemu-invocations")" "-name guest=Omarchy Installer "
-# QEMU sees the layout the helper reports, never one inherited from the environment.
-: >"$test_root/qemu-invocations"
-launch_env=(OMARCHY_QEMU_GPU_DRY_RUN=0 OMARCHY_QEMU_GPU_DISK_GIB=1 TRYOMARCHY_DISPLAY_LAYOUT=Virtual-1:0x0,Virtual-2:9x9)
-OMARCHY_QEMU_GPU_DISPLAYS=1 FAKE_DISPLAY_LAYOUT=Virtual-1:0x458,Virtual-2:1512x0 launch >/dev/null && fail "the fake QEMU launch succeeded"
-assert_contains "$(<"$test_root/qemu-invocations")" "TRYOMARCHY_DISPLAY_LAYOUT=Virtual-1:0x458,Virtual-2:1512x0"
-: >"$test_root/qemu-invocations"
-launch_env=(OMARCHY_QEMU_GPU_DRY_RUN=0 OMARCHY_QEMU_GPU_DISK_GIB=1 OMARCHY_QEMU_GPU_IMMERSIVE=0 TRYOMARCHY_DISPLAY_LAYOUT=Virtual-1:0x0,Virtual-2:9x9)
-launch >/dev/null && fail "the fake QEMU launch succeeded"
-assert_contains "$(<"$test_root/qemu-invocations")" "TRYOMARCHY_DISPLAY_LAYOUT=unset"
+assert_contains "$(<"$test_root/qemu-invocations")" "-name guest=OmakaseBSD Installer "
 : >"$test_root/qemu-invocations"
 
 # The lock refuses a second launch of the same VM.
@@ -426,11 +305,11 @@ exec 8>&-
 output=$(launch --ephemeral)
 assert_not_contains "$output" "Launch phase: preparing"
 assert_not_contains "$output" "-add-fd"
-assert_contains "$output" "file=/private/tmp/omarchy-qemu-gpu."
+assert_contains "$output" "file=/private/tmp/omakasebsd-vm."
 [[ $(head -c 10 "$state/shell/disk.img") == 'guest data' ]] || fail "an ephemeral launch touched the persistent disk"
-# A session-only storage folder clones from OMARCHY_QEMU_GPU_FACTORY_CACHE.
-launch_env=(OMARCHY_QEMU_GPU_STATE_ROOT="$test_root/session" OMARCHY_QEMU_GPU_FACTORY_CACHE="$state/shell-factory")
-output=$(launch)
+# A session-only storage folder clones from OMAKASEBSD_VM_FACTORY_CACHE.
+launch_env=(OMAKASEBSD_VM_STATE_ROOT="$test_root/session" OMAKASEBSD_VM_FACTORY_CACHE="$state/shell-factory")
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_not_contains "$output" "Launch phase: preparing"
 [[ -f $test_root/session/shell/disk.img ]] || fail "the session VM was not created"
 
@@ -450,24 +329,24 @@ output=$(launch --reset-storage)
 
 # --- USB passthrough ------------------------------------------------------------------
 # The app's exact-port form (USBPassthrough.swift).
-launch_env=(OMARCHY_QEMU_GPU_USB_HOST=vendorid=0x05ac,productid=0x12a8,hostbus=1,hostport=2.1)
-output=$(launch)
-assert_contains "$output" "-device qemu-xhci,id=omarchy-usb,streams=off"
-assert_contains "$output" "-device usb-host,bus=omarchy-usb.0,id=omarchy-usb-host,vendorid=0x05ac,productid=0x12a8,hostbus=1,hostport=2.1"
+launch_env=(OMAKASEBSD_VM_USB_HOST=vendorid=0x05ac,productid=0x12a8,hostbus=1,hostport=2.1)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
+assert_contains "$output" "-device qemu-xhci,id=vm-usb,streams=off"
+assert_contains "$output" "-device usb-host,bus=vm-usb.0,id=vm-usb-host,vendorid=0x05ac,productid=0x12a8,hostbus=1,hostport=2.1"
 write_qemu ''
 output=$(launch) && fail "a QEMU without exact USB bus matching was accepted"
 assert_contains "$output" "exact USB bus matching"
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes' 'media-keys=on|off' 'optional +ctrl, +opt, +shift or +cmd'
 
 # --- the Mac's dedicated keys ---------------------------------------------------------
-launch_env=(OMARCHY_QEMU_GPU_HOST_KEYS=144,145)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_HOST_KEYS=144,145)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "swap-opt-cmd=off,host-keys=144:145 "
-# Empty sends every dedicated key to Omarchy: no option at all, so a QEMU
+# Empty sends every dedicated key to OmakaseBSD: no option at all, so a QEMU
 # without the host-keys patch still launches.
 write_qemu 'exact bus 0 matching'
-launch_env=(OMARCHY_QEMU_GPU_HOST_KEYS=)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_HOST_KEYS=)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "swap-opt-cmd=off "
 assert_not_contains "$output" "host-keys="
 launch_env=()
@@ -475,125 +354,93 @@ output=$(launch) && fail "a QEMU without the host-keys option was accepted"
 assert_contains "$output" "cannot leave the Mac's dedicated keys with macOS"
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes' 'media-keys=on|off' 'optional +ctrl, +opt, +shift or +cmd'
 for host_keys in 256 abc 1,,2 ,144 144, 1:2 -1 1234 123+ 123+fn +ctrl 123ctrl 256+ctrl 123+ctrl+ 123+ctrl:124+ctrl; do
-  launch_env=(OMARCHY_QEMU_GPU_HOST_KEYS="$host_keys" OMARCHY_QEMU_GPU_STATE_ROOT="$test_root/untouched")
+  launch_env=(OMAKASEBSD_VM_HOST_KEYS="$host_keys" OMAKASEBSD_VM_STATE_ROOT="$test_root/untouched")
   output=$(launch) && fail "host keys $host_keys were accepted"
-  assert_contains "$output" "OMARCHY_QEMU_GPU_HOST_KEYS must be comma-separated keycodes from 0 to 255"
+  assert_contains "$output" "OMAKASEBSD_VM_HOST_KEYS must be comma-separated keycodes from 0 to 255"
   [[ ! -e $test_root/untouched ]] || fail "host keys $host_keys touched storage"
 done
 # Shortcuts carry their modifiers and need a QEMU that reads them; a QEMU
 # without them still takes bare keycodes.
-launch_env=(OMARCHY_QEMU_GPU_HOST_KEYS=160,123+ctrl,124+ctrl,18+opt+shift+cmd)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_HOST_KEYS=160,123+ctrl,124+ctrl,18+opt+shift+cmd)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "swap-opt-cmd=off,host-keys=160:123+ctrl:124+ctrl:18+opt+shift+cmd "
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes' 'media-keys=on|off'
 output=$(launch) && fail "a QEMU without host shortcuts was accepted"
 assert_contains "$output" "cannot leave shortcuts with macOS"
-launch_env=(OMARCHY_QEMU_GPU_HOST_KEYS=144,145)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_HOST_KEYS=144,145)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "swap-opt-cmd=off,host-keys=144:145 "
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes' 'media-keys=on|off' 'optional +ctrl, +opt, +shift or +cmd'
 host_keys=144
 for _ in $(seq 64); do host_keys+=,1+ctrl; done
-launch_env=(OMARCHY_QEMU_GPU_HOST_KEYS="$host_keys")
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_HOST_KEYS="$host_keys")
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "host-keys=144:1+ctrl:"
-launch_env=(OMARCHY_QEMU_GPU_HOST_KEYS="$host_keys,1+ctrl" OMARCHY_QEMU_GPU_STATE_ROOT="$test_root/untouched")
+launch_env=(OMAKASEBSD_VM_HOST_KEYS="$host_keys,1+ctrl" OMAKASEBSD_VM_STATE_ROOT="$test_root/untouched")
 output=$(launch) && fail "65 host shortcuts were accepted"
 assert_contains "$output" "at most 64 shortcuts"
 [[ ! -e $test_root/untouched ]] || fail "too many host shortcuts touched storage"
-# Media transport keys go to Omarchy only when enabled.
-launch_env=(OMARCHY_QEMU_GPU_MEDIA_KEYS=1)
-output=$(launch)
+# Media transport keys go to the guest only when enabled.
+launch_env=(OMAKASEBSD_VM_MEDIA_KEYS=1)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "swap-opt-cmd=off,host-keys=131:144:145:160:176:177:178,media-keys=on "
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes'
 output=$(launch) && fail "a QEMU without the media-keys option was accepted"
-assert_contains "$output" "cannot send the Mac's media keys to Omarchy"
+assert_contains "$output" "cannot send the Mac's media keys to the guest"
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes' 'media-keys=on|off' 'optional +ctrl, +opt, +shift or +cmd'
-launch_env=(OMARCHY_QEMU_GPU_MEDIA_KEYS=2 OMARCHY_QEMU_GPU_STATE_ROOT="$test_root/untouched")
+launch_env=(OMAKASEBSD_VM_MEDIA_KEYS=2 OMAKASEBSD_VM_STATE_ROOT="$test_root/untouched")
 output=$(launch) && fail "media keys 2 were accepted"
-assert_contains "$output" "OMARCHY_QEMU_GPU_MEDIA_KEYS must be 0 or 1"
+assert_contains "$output" "OMAKASEBSD_VM_MEDIA_KEYS must be 0 or 1"
 [[ ! -e $test_root/untouched ]] || fail "invalid media keys touched storage"
 # The release shortcut needs a QEMU that reads it. Unset keeps QEMU's own
 # Control-Option-G.
 launch_env=()
-output=$(launch)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "swap-opt-cmd=off,host-keys=131:144:145:160:176:177:178 "
 assert_not_contains "$output" "release-key="
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes' 'media-keys=on|off' 'optional +ctrl, +opt, +shift or +cmd' 'release-key must be one keycode'
-launch_env=(OMARCHY_QEMU_GPU_RELEASE_KEY=5+ctrl+opt)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_RELEASE_KEY=5+ctrl+opt)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "swap-opt-cmd=off,host-keys=131:144:145:160:176:177:178,release-key=5+ctrl+opt "
-launch_env=(OMARCHY_QEMU_GPU_RELEASE_KEY=48+opt+shift+cmd OMARCHY_QEMU_GPU_HOST_KEYS=)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_RELEASE_KEY=48+opt+shift+cmd OMAKASEBSD_VM_HOST_KEYS=)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "swap-opt-cmd=off,release-key=48+opt+shift+cmd "
 for release_key in 5 5+ 256+ctrl 1234+ctrl 5+ctrl,6+ctrl 5+ctrl:6+ctrl +ctrl 5+fn 5ctrl abc; do
-  launch_env=(OMARCHY_QEMU_GPU_RELEASE_KEY="$release_key" OMARCHY_QEMU_GPU_STATE_ROOT="$test_root/untouched")
+  launch_env=(OMAKASEBSD_VM_RELEASE_KEY="$release_key" OMAKASEBSD_VM_STATE_ROOT="$test_root/untouched")
   output=$(launch) && fail "release key $release_key was accepted"
-  assert_contains "$output" "OMARCHY_QEMU_GPU_RELEASE_KEY must be one keycode from 0 to 255"
+  assert_contains "$output" "OMAKASEBSD_VM_RELEASE_KEY must be one keycode from 0 to 255"
   [[ ! -e $test_root/untouched ]] || fail "release key $release_key touched storage"
 done
 write_qemu 'exact bus 0 matching' 'host-keys must be keycodes' 'media-keys=on|off' 'optional +ctrl, +opt, +shift or +cmd'
-launch_env=(OMARCHY_QEMU_GPU_RELEASE_KEY=5+ctrl+opt)
+launch_env=(OMAKASEBSD_VM_RELEASE_KEY=5+ctrl+opt)
 output=$(launch) && fail "a QEMU without the release key was accepted"
 assert_contains "$output" "cannot release the keyboard from a shortcut"
-launch_env=(OMARCHY_QEMU_GPU_RELEASE_KEY=)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_RELEASE_KEY=)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_not_contains "$output" "release-key="
-
-launch_env=(OMARCHY_QEMU_GPU_FIDO_DEVICE=0x2a)
-output=$(launch)
-duplicate_ports=$(grep -oE 'bus=omarchy-serial[.]0,nr=[0-9]+' <<<"$output" | sort | uniq -d)
-[[ -z $duplicate_ports ]] || fail "duplicate serial port assignment: $duplicate_ports"
-assert_contains "$output" "nr=11,chardev=omarchy-fido-bridge,name=dev.tryomarchy.fido.v2"
-assert_contains "$output" "socket,id=omarchy-fido-bridge,path="
-assert_not_contains "$output" "usb-host"
-launch_env=(OMARCHY_QEMU_GPU_FIDO_DEVICE=0x2a OMARCHY_QEMU_GPU_USB_HOST=vendorid=0x1050)
-output=$(launch) && fail "FIDO and whole-device capture were enabled together"
-assert_contains "$output" "choose FIDO forwarding"
-for selection in 0x0 42 '0x2a --anything' 0x10000000000000000; do
-  launch_env=("OMARCHY_QEMU_GPU_FIDO_DEVICE=$selection")
-  output=$(launch) && fail "invalid FIDO selection was accepted"
-  assert_contains "$output" "must be one ID"
-done
-
-# --- shared folder --------------------------------------------------------------------
-mkdir -p "$test_root/My Work"
-launch_env=(OMARCHY_QEMU_GPU_SHARED_FOLDER="$test_root/My Work")
-output=$(launch)
-assert_contains "$output" "path=$test_root/My Work,security_model=none,multidevs=remap,guest_owner_uid=1000,guest_owner_gid=1000"
-assert_contains "$output" "mount_tag=mac"
-assert_contains "$output" "omarchy.shared_folder_name=TXkgV29yaw"
-for refused in "$HOME" "$HOME/Library" /Applications; do
-  launch_env=(OMARCHY_QEMU_GPU_SHARED_FOLDER="$refused")
-  output=$(launch) && fail "sharing $refused was accepted"
-  [[ $output == *"run-qemu-gpu: refusing to share"* || $output == *"run-qemu-gpu: shared folder must be owned"* ]] ||
-    fail "sharing $refused failed for another reason: $output"
-done
 
 # --- bridged networking ------------------------------------------------------------------
 # A dry run never starts the network helper (this bundle has none) and the
 # persistent VM gets its saved address.
-launch_env=(OMARCHY_NETWORK_MODE=bridged OMARCHY_NETWORK_INTERFACE=en0 OMARCHY_NETWORK_BRIDGED_SSH=1
-  OMARCHY_QEMU_GPU_PORT_FORWARDS=tcp:2222:22)
-output=$(launch)
+launch_env=(OMAKASEBSD_NETWORK_MODE=bridged OMAKASEBSD_NETWORK_INTERFACE=en0 OMAKASEBSD_NETWORK_BRIDGED_SSH=1
+  OMAKASEBSD_VM_PORT_FORWARDS=tcp:2222:22)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "addr.path=/private/tmp/bridge-dry-run/network.sock"
-assert_contains "$output" "tryomarchy.ssh_access=1 tryomarchy.ssh_from=any"
 assert_not_contains "$output" "hostfwd="
 mac=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["mac"])' "$state/network-identities/current.json")
 assert_contains "$output" "mac=$mac,"
-output=$(launch)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "mac=$mac,"
 
 # --- invalid inputs are refused before storage is touched ----------------------------------
 untouched="$test_root/untouched"
-for setting in OMARCHY_QEMU_GPU_CPUS=2 OMARCHY_QEMU_GPU_MEMORY_MIB=1024 OMARCHY_QEMU_GPU_MEMORY_MIB=lots \
-  OMARCHY_QEMU_GPU_DISK_GIB=0 OMARCHY_QEMU_GPU_DISK_GIB=9000 OMARCHY_QEMU_GPU_LOCALE=xx_XX.UTF-8 \
-  'OMARCHY_QEMU_GPU_USB_HOST=vendorid=0x05ac,romfile=/etc/hosts' 'OMARCHY_QEMU_GPU_USB_HOST=vendorid=0x05ac -s' \
-  OMARCHY_QEMU_GPU_HVF_TRACE_LOG=relative.log OMARCHY_QEMU_GPU_IMMERSIVE=2 OMARCHY_QEMU_GPU_DRY_RUN=2 \
-  OMARCHY_QEMU_GPU_NESTED_VIRT=yes \
-  OMARCHY_QEMU_GPU_SHARED_FOLDER=/etc,x OMARCHY_SHELL_INSTALL_PACKAGE=/etc/hosts OMARCHY_NETWORK_MODE=vmnet \
-  OMARCHY_QEMU_GPU_PORT_FORWARDS=tcp:22:22:22; do
-  launch_env=("$setting" OMARCHY_QEMU_GPU_STATE_ROOT="$untouched")
+for setting in OMAKASEBSD_VM_CPUS=2 OMAKASEBSD_VM_MEMORY_MIB=1024 OMAKASEBSD_VM_MEMORY_MIB=lots \
+  OMAKASEBSD_VM_DISK_GIB=0 OMAKASEBSD_VM_DISK_GIB=9000 \
+  'OMAKASEBSD_VM_USB_HOST=vendorid=0x05ac,romfile=/etc/hosts' 'OMAKASEBSD_VM_USB_HOST=vendorid=0x05ac -s' \
+  OMAKASEBSD_VM_HVF_TRACE_LOG=relative.log OMAKASEBSD_VM_IMMERSIVE=2 OMAKASEBSD_VM_DRY_RUN=2 \
+  OMAKASEBSD_NETWORK_MODE=vmnet \
+  OMAKASEBSD_VM_PORT_FORWARDS=tcp:22:22:22; do
+  launch_env=("$setting" OMAKASEBSD_VM_STATE_ROOT="$untouched")
   output=$(launch) && fail "$setting was accepted"
   [[ $output == *run-qemu-gpu:* || $output == *'Network mode'* || $output == *forward* ]] ||
     fail "$setting failed without a launcher error: $output"
@@ -604,57 +451,57 @@ done
 # A release app carries no image. An existing VM still launches; a new one
 # needs the app's verified download (FactoryImageDownload.swift).
 downloaded="$test_root/downloaded.img.zst"
-mv "$resources/guest/omarchy-aarch64-edge.img.zst" "$downloaded"
+mv "$resources/guest/omakasebsd-arm64.img.zst" "$downloaded"
 rm -f "$state/shell-factory/$sha.img"
 launch_env=()
-output=$(launch)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_not_contains "$output" "Launch phase: preparing"
 fresh="$test_root/fresh"
-launch_env=(OMARCHY_QEMU_GPU_STATE_ROOT="$fresh")
+launch_env=(OMAKASEBSD_VM_STATE_ROOT="$fresh")
 output=$(launch) && fail "a new VM was created without the factory image"
-assert_contains "$output" "run-qemu-gpu: the Omarchy image has not been downloaded"
-launch_env=(OMARCHY_QEMU_GPU_STATE_ROOT="$fresh" OMARCHY_QEMU_GPU_FACTORY_IMAGE=relative.img.zst)
+assert_contains "$output" "run-qemu-gpu: the OmakaseBSD image has not been downloaded"
+launch_env=(OMAKASEBSD_VM_STATE_ROOT="$fresh" OMAKASEBSD_VM_FACTORY_IMAGE=relative.img.zst)
 output=$(launch) && fail "a relative factory image was accepted"
-assert_contains "$output" "OMARCHY_QEMU_GPU_FACTORY_IMAGE must be an absolute path"
+assert_contains "$output" "OMAKASEBSD_VM_FACTORY_IMAGE must be an absolute path"
 # A failed decompression (a full disk) leaves no partial disk behind.
-launch_env=(OMARCHY_QEMU_GPU_STATE_ROOT="$fresh" OMARCHY_QEMU_GPU_FACTORY_IMAGE="$downloaded" FAKE_ZSTD_FAIL=1)
+launch_env=(OMAKASEBSD_VM_STATE_ROOT="$fresh" OMAKASEBSD_VM_FACTORY_IMAGE="$downloaded" FAKE_ZSTD_FAIL=1)
 output=$(launch) && fail "a failed decompression was accepted"
 assert_contains "$output" "run-qemu-gpu: could not decompress the factory disk"
 [[ ! -e $fresh/shell-factory/$sha.img.partial && ! -e $fresh/shell/disk.img ]] ||
   fail "a failed decompression left files behind"
-launch_env=(OMARCHY_QEMU_GPU_STATE_ROOT="$fresh" OMARCHY_QEMU_GPU_FACTORY_IMAGE="$downloaded" FAKE_ZSTD_HALFWAY=1)
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_STATE_ROOT="$fresh" OMAKASEBSD_VM_FACTORY_IMAGE="$downloaded" FAKE_ZSTD_HALFWAY=1)
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_contains "$output" "Launch phase: preparing"
 assert_contains "$output" "[qemu-gpu] Launch progress: 50"
 assert_not_contains "$output" "Launch progress: 100"
 [[ -f $fresh/shell/disk.img && -f $fresh/shell-factory/$sha.img ]] || fail "the downloaded factory did not create a VM"
 printf 'damaged' >"$test_root/damaged.img.zst"
-launch_env=(OMARCHY_QEMU_GPU_STATE_ROOT="$test_root/damaged" OMARCHY_QEMU_GPU_FACTORY_IMAGE="$test_root/damaged.img.zst")
+launch_env=(OMAKASEBSD_VM_STATE_ROOT="$test_root/damaged" OMAKASEBSD_VM_FACTORY_IMAGE="$test_root/damaged.img.zst")
 output=$(launch) && fail "a damaged factory image was accepted"
-assert_contains "$output" "run-qemu-gpu: the Omarchy factory image is damaged"
+assert_contains "$output" "run-qemu-gpu: the OmakaseBSD factory image is damaged"
 # The bundled image wins over a download.
-launch_env=(OMARCHY_QEMU_GPU_STATE_ROOT="$test_root/bundled" OMARCHY_QEMU_GPU_FACTORY_IMAGE="$test_root/damaged.img.zst")
-mv "$downloaded" "$resources/guest/omarchy-aarch64-edge.img.zst"
-output=$(launch)
+launch_env=(OMAKASEBSD_VM_STATE_ROOT="$test_root/bundled" OMAKASEBSD_VM_FACTORY_IMAGE="$test_root/damaged.img.zst")
+mv "$downloaded" "$resources/guest/omakasebsd-arm64.img.zst"
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 [[ -f $test_root/bundled/shell/disk.img ]] || fail "the bundled factory did not win over a download"
 
 # --- storage location checks -------------------------------------------------------------
-launch_env=(OMARCHY_QEMU_GPU_TEST_FS_TYPE=exfat)
+launch_env=(OMAKASEBSD_VM_TEST_FS_TYPE=exfat)
 output=$(launch) && fail "a non-APFS storage folder was accepted"
 assert_contains "$output" "requires an APFS volume"
 for broad in /tmp /Users relative/path; do
-  launch_env=(OMARCHY_QEMU_GPU_STATE_ROOT="$broad")
+  launch_env=(OMAKASEBSD_VM_STATE_ROOT="$broad")
   output=$(launch) && fail "storage folder $broad was accepted"
   assert_contains "$output" "run-qemu-gpu:"
 done
 rm -f "$state/shell-factory/$sha.img"
-launch_env=(OMARCHY_QEMU_GPU_TEST_FREE_BYTES=1024 OMARCHY_QEMU_GPU_STATE_ROOT="$test_root/full")
+launch_env=(OMAKASEBSD_VM_TEST_FREE_BYTES=1024 OMAKASEBSD_VM_STATE_ROOT="$test_root/full")
 output=$(launch) && fail "a launch without free space was accepted"
 assert_contains "$output" "not enough free space"
 [[ ! -e $test_root/full/shell/disk.img ]] || fail "a VM was created without free space"
 
 # --- the app's error mapping and the Cocoa keyboard env -------------------------------------
-grep -q '^export TRYOMARCHY_KEYBOARD=\$keyboard$' "$resources/scripts/run-qemu-gpu.sh" ||
+grep -q '^export OMAKASEBSD_KEYBOARD=\$keyboard$' "$resources/scripts/run-qemu-gpu.sh" ||
   fail "the Cocoa display must get the same keyboard geometry as the guest"
 grep -q '^  echo "run-qemu-gpu: \$\*" >&2$' "$resources/scripts/run-qemu-gpu.sh" ||
   fail "errors must keep the run-qemu-gpu: prefix the app maps"

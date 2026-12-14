@@ -6,10 +6,10 @@ import Foundation
 /// the helper, and the server, supervisor, client and the kit's job in the
 /// resources' `network` folder.
 struct NetworkServiceLayout: Equatable {
-    static let fullAppJobName = "dev.tryomarchy.network.plist"
+    static let fullAppJobName = "org.omakasebsd.network.plist"
     static let kitJobName = "launchd.plist"
-    static let daemonName = "omarchy-network-daemon"
-    static let clientName = "omarchy-network-client"
+    static let daemonName = "omakasebsd-network-daemon"
+    static let clientName = "omakasebsd-network-client"
 
     enum Registration: Equatable {
         /// The full app registers its own daemon with Service Management.
@@ -52,7 +52,7 @@ struct NetworkServiceLayout: Equatable {
     /// Whether a bridged start can go ahead. The full app registers its
     /// daemon as it starts; a kit asks the daemon its embedding app
     /// registered, so a missing, unapproved or foreign daemon is known before
-    /// Omarchy starts.
+    /// OmakaseBSD starts.
     func bridgedNetwork(productName: String,
                         check: (_ client: URL, _ resources: URL) -> String? = NetworkServiceCheck.run)
         -> BridgedNetworkAvailability {

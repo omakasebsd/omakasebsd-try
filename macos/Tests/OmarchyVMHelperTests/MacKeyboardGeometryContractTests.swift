@@ -3,22 +3,21 @@ import Testing
 
 @Suite("Mac keyboard geometry native contract")
 struct MacKeyboardGeometryContractTests {
-    @Test("Runner publishes helper geometry to the guest and to Cocoa")
+    @Test("Runner publishes helper geometry to Cocoa")
     func runnerMapping() throws {
         let runner = try source(named: "run-qemu-gpu.sh")
         let helper = try source(named: "Sources/OmarchyVMHelper/main.swift")
         let detector = try source(named: "Sources/OmarchyVMHelper/HostKeyboardGeometry.swift")
 
         #expect(runner.contains("--host-keyboard-geometry"))
-        #expect(runner.contains("host_options+=\" tryomarchy.keyboard=$keyboard\""))
-        #expect(runner.contains("export TRYOMARCHY_KEYBOARD=$keyboard"))
+        #expect(runner.contains("export OMAKASEBSD_KEYBOARD=$keyboard"))
         #expect(helper.contains("--host-keyboard-geometry"))
         #expect(detector.contains("kKeyboardANSI"))
         #expect(detector.contains("UnknownLayoutType"))
         #expect(!runner.contains("/usr/bin/swift"))
     }
 
-    @Test("Cocoa swaps Grave/102nd only when TRYOMARCHY_KEYBOARD is iso")
+    @Test("Cocoa swaps Grave/102nd only when OMAKASEBSD_KEYBOARD is iso")
     func cocoaIsoSwap() throws {
         let patch = try source(named: "patches/qemu-cocoa-iso-section-grave-swap.patch")
 

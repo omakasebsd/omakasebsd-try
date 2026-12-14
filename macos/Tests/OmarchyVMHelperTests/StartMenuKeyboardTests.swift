@@ -10,11 +10,11 @@ struct StartMenuKeyboardTests {
         #expect(StartMenuPresentation.keyboardRouting(KeyboardRoutingPreferences(
             brightness: .omarchy, missionControl: .omarchy, spotlight: .omarchy,
             dictation: .omarchy, doNotDisturb: .omarchy, media: .omarchy
-        )) == "Brightness, Mission Control, Spotlight, Dictation, Do Not Disturb, Media go to Omarchy.")
+        )) == "Brightness, Mission Control, Spotlight, Dictation, Do Not Disturb, Media go to OmakaseBSD.")
         #expect(StartMenuPresentation.keyboardRouting(KeyboardRoutingPreferences(
             brightness: .macOS, missionControl: .omarchy, spotlight: .omarchy,
             dictation: .omarchy, doNotDisturb: .omarchy, media: .omarchy
-        )) == "Brightness stays with macOS · Mission Control, Spotlight, Dictation, Do Not Disturb, Media go to Omarchy.")
+        )) == "Brightness stays with macOS · Mission Control, Spotlight, Dictation, Do Not Disturb, Media go to OmakaseBSD.")
     }
 
     @Test("Keyboard detail counts kept shortcuts with macOS")
@@ -32,6 +32,6 @@ struct StartMenuKeyboardTests {
             ]
         )
         #expect(StartMenuPresentation.keyboardRouting(preferences)
-            == "2 shortcuts stay with macOS · Brightness, Mission Control, Spotlight, Dictation, Do Not Disturb, Media go to Omarchy.")
+            == "2 shortcuts stay with macOS · Brightness, Mission Control, Spotlight, Dictation, Do Not Disturb, Media go to OmakaseBSD.")
     }
 }

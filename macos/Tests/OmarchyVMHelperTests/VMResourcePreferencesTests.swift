@@ -109,8 +109,8 @@ struct VMResourcePreferencesTests {
         ).environment
         #expect(environment == [
             "KEEP_ME": "yes",
-            "OMARCHY_QEMU_GPU_CPUS": "18",
-            "OMARCHY_QEMU_GPU_MEMORY_MIB": "12288",
+            "OMAKASEBSD_VM_CPUS": "18",
+            "OMAKASEBSD_VM_MEMORY_MIB": "12288",
         ])
         let resolved = VMResourceLaunchConfiguration.make(
             baseEnvironment: [:],

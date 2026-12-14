@@ -2,7 +2,7 @@
 
 # Strict port-forwarding configuration for run-qemu-gpu.sh.
 #
-# The launcher passes the complete value of OMARCHY_QEMU_GPU_PORT_FORWARDS to
+# The launcher passes the complete value of OMAKASEBSD_VM_PORT_FORWARDS to
 # qemu_port_forwarding_configure. On success, the exported values below are
 # safe to pass to QEMU as one -netdev argument and to include in launch logs.
 # No partially parsed configuration is exposed when validation fails.
@@ -10,7 +10,7 @@
 QEMU_PORT_FORWARDING_MAX_RULES=32
 QEMU_PORT_FORWARDING_MAX_INPUT_BYTES=4096
 
-QEMU_PORT_FORWARDING_NETDEV='user,id=omarchy-net'
+QEMU_PORT_FORWARDING_NETDEV='user,id=vm-net'
 QEMU_PORT_FORWARDING_CANONICAL=''
 QEMU_PORT_FORWARDING_SUMMARY='disabled'
 QEMU_PORT_FORWARDING_RULE_COUNT=0
@@ -36,12 +36,12 @@ qemu_port_forwarding_configure() {
   local qpf_final_rule=0
   local qpf_key=''
   local qpf_seen='|'
-  local qpf_netdev='user,id=omarchy-net'
+  local qpf_netdev='user,id=vm-net'
   local qpf_canonical=''
   local qpf_summary=''
   local qpf_enables_ssh=0
 
-  QEMU_PORT_FORWARDING_NETDEV='user,id=omarchy-net'
+  QEMU_PORT_FORWARDING_NETDEV='user,id=vm-net'
   QEMU_PORT_FORWARDING_CANONICAL=''
   QEMU_PORT_FORWARDING_SUMMARY='disabled'
   QEMU_PORT_FORWARDING_RULE_COUNT=0

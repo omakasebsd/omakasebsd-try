@@ -8,7 +8,7 @@ struct AccessibilityPermissionRepairTests {
     func successfulReset() {
         #expect(
             AccessibilityPermissionRepair.resetStaleEntry(
-                bundleIdentifier: "dev.tryomarchy.native",
+                bundleIdentifier: "org.omakasebsd.try",
                 tccutilURL: URL(fileURLWithPath: "/usr/bin/true")
             )
         )
@@ -18,7 +18,7 @@ struct AccessibilityPermissionRepairTests {
     func failedReset() {
         #expect(
             !AccessibilityPermissionRepair.resetStaleEntry(
-                bundleIdentifier: "dev.tryomarchy.native",
+                bundleIdentifier: "org.omakasebsd.try",
                 tccutilURL: URL(fileURLWithPath: "/usr/bin/false")
             )
         )
@@ -33,7 +33,7 @@ struct AccessibilityPermissionRepairTests {
     }
 
     @Test("repair scopes its reset to the development or production bundle", arguments: [
-        "dev.tryomarchy.native", "dev.tryomarchy.native.development"
+        "org.omakasebsd.try", "org.omakasebsd.try.development"
     ])
     func scopedBundleIdentifier(identifier: String) throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

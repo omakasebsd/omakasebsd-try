@@ -19,7 +19,7 @@ struct KeyboardRoutingEditorTests {
         let spotlight: NSPopUpButton = try control("spotlight", in: editor)
         let dictation: NSPopUpButton = try control("dictation", in: editor)
         let doNotDisturb: NSPopUpButton = try control("do-not-disturb", in: editor)
-        #expect(brightness.itemTitles == ["macOS", "Omarchy"])
+        #expect(brightness.itemTitles == ["macOS", "OmakaseBSD"])
         #expect(brightness.selectedItem?.tag == 0)
         #expect(dictation.selectedItem?.tag == 0)
         #expect(doNotDisturb.selectedItem?.tag == 0)

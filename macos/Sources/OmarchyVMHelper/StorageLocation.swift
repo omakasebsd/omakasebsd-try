@@ -4,8 +4,8 @@ import Foundation
 /// Where the persistent VM workspace lives.
 ///
 /// `containerPath` is the folder the user picked, used directly as the
-/// workspace root — Omarchy never creates a folder inside it on the user's
-/// behalf. A folder must already be empty, or already be a workspace Omarchy
+/// workspace root — OmakaseBSD never creates a folder inside it on the user's
+/// behalf. A folder must already be empty, or already be a workspace OmakaseBSD
 /// has used before, to be accepted; anything else is rejected with an
 /// explanation rather than silently restructured. `nil` means the default
 /// location under Application Support.
@@ -46,12 +46,12 @@ struct StorageLocationPreferenceStore {
     /// Set when a choice is stored but unusable. The default folder is then
     /// a different VM, never a safe answer.
     func problem() -> String? {
-        if let reason = storage.untrustedReason { return "Omarchy’s VM folder setting can’t be read: \(reason)" }
+        if let reason = storage.untrustedReason { return "OmakaseBSD’s VM folder setting can’t be read: \(reason)" }
         guard let data = storage.settingData(forKey: Self.key) else { return nil }
         guard let payload = try? JSONDecoder().decode(Payload.self, from: data),
               payload.schemaVersion == Self.schemaVersion,
               payload.containerPath.map({ $0.hasPrefix("/") }) ?? true
-        else { return "Omarchy’s VM folder setting was saved by a newer version or is damaged." }
+        else { return "OmakaseBSD’s VM folder setting was saved by a newer version or is damaged." }
         return nil
     }
 
@@ -123,33 +123,33 @@ enum StorageLocationPolicyError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notAbsolute:
-            "The Omarchy data folder must be an absolute path."
+            "The OmakaseBSD data folder must be an absolute path."
         case .unsupportedCharacter:
             "That folder path contains a character the launcher cannot pass through."
         case .missing(let path):
             "That folder no longer exists: \(path)"
         case .symbolicLink(let path):
-            "The Omarchy data folder cannot be a symbolic link: \(path)"
+            "The OmakaseBSD data folder cannot be a symbolic link: \(path)"
         case .notDirectory(let path):
             "Choose a folder rather than a file: \(path)"
         case .notOwned(let path):
-            "The Omarchy data folder must belong to you: \(path)"
+            "The OmakaseBSD data folder must belong to you: \(path)"
         case .unsafeRoot(let path):
-            "That location is too broad to hold the Omarchy VM: \(path)"
+            "That location is too broad to hold the OmakaseBSD VM: \(path)"
         case .isVolumeRoot(let path):
             "Choose a folder inside \(path), not the drive itself. For example, create a folder named \"\(StorageLocationPolicy.workspaceDirectoryName)\" there and pick that."
         case .notEmpty(let path):
-            "This folder already has files in it: \(path). Omarchy only uses an empty folder, so it never mixes its virtual machine with anything else stored there. Choose or create an empty folder instead."
+            "This folder already has files in it: \(path). OmakaseBSD only uses an empty folder, so it never mixes its virtual machine with anything else stored there. Choose or create an empty folder instead."
         case .invalidWorkspaceMarker(let path):
-            "This folder looks like an Omarchy workspace, but its \"\(StorageLocationPolicy.rootMarkerName)\" file is damaged, so the VM here cannot be opened safely: \(path). Delete that file to reuse the folder as an empty one, or choose a different folder."
+            "This folder looks like an OmakaseBSD workspace, but its \"\(StorageLocationPolicy.rootMarkerName)\" file is damaged, so the VM here cannot be opened safely: \(path). Delete that file to reuse the folder as an empty one, or choose a different folder."
         case .volumeUnreadable(let path):
-            "Try Omarchy could not read the disk that holds \(path)."
+            "Try OmakaseBSD could not read the disk that holds \(path)."
         case .notLocalVolume(let volume):
-            "\(volume) is a network volume. Omarchy needs a local APFS disk so it can lock the VM safely."
+            "\(volume) is a network volume. OmakaseBSD needs a local APFS disk so it can lock the VM safely."
         case .unsupportedFilesystem(let filesystem, let volume):
-            "\(volume) is formatted as \(filesystem.uppercased()). Omarchy needs an APFS disk: the VM disk grows as you use it, and other formats would claim its full size right away."
+            "\(volume) is formatted as \(filesystem.uppercased()). OmakaseBSD needs an APFS disk: the VM disk grows as you use it, and other formats would claim its full size right away."
         case .insufficientSpace(let volume, let needed, let available):
-            "\(volume) has \(StorageLocationPolicy.format(bytes: available)) free. Omarchy needs at least \(StorageLocationPolicy.format(bytes: needed)) to create the VM."
+            "\(volume) has \(StorageLocationPolicy.format(bytes: available)) free. OmakaseBSD needs at least \(StorageLocationPolicy.format(bytes: needed)) to create the VM."
         }
     }
 }
@@ -170,14 +170,14 @@ struct StorageLocationResolution: Equatable {
 /// must have room for the factory image. An existing VM is launched from its
 /// recorded disk without materializing the current app's factory image.
 enum StorageLocationPolicy {
-    static let environmentKey = "OMARCHY_QEMU_GPU_STATE_ROOT"
-    static let workspaceDirectoryName = "Try Omarchy"
-    static let rootMarkerName = ".omarchy-qemu-storage"
+    static let environmentKey = "OMAKASEBSD_VM_STATE_ROOT"
+    static let workspaceDirectoryName = "Try OmakaseBSD"
+    static let rootMarkerName = ".omakasebsd-vm-storage"
 
     /// The marker's only valid contents. Kept byte-identical to the marker
     /// run-qemu-gpu.sh writes. Change one and you must change both;
     /// StorageLocationContractTests pins them together.
-    static let rootMarkerContent = "omarchy-qemu-storage-root-v1"
+    static let rootMarkerContent = "omakasebsd-vm-storage-root-v1"
 
     /// Kept byte-identical to `validatedConfiguredRoot` in QEMUGPULauncher.swift
     /// and the storage-location check in run-qemu-gpu.sh. Change one and you
@@ -199,7 +199,7 @@ enum StorageLocationPolicy {
     ///
     /// Mirrors the marker check in run-qemu-gpu.sh, which runs with umask 077,
     /// so the marker it writes is a private regular file. Checking only that *something*
-    /// named `.omarchy-qemu-storage` exists would let the picker accept a folder
+    /// named `.omakasebsd-vm-storage` exists would let the picker accept a folder
     /// the launcher then refuses, moving the failure from a message the user can
     /// act on to one the shell script prints mid-launch.
     static func hasValidRootMarker(in container: URL) -> Bool {
@@ -393,7 +393,7 @@ struct StorageLocationLaunchConfiguration: Equatable {
     /// Publishes the chosen workspace to the launcher script.
     ///
     /// Unlike the shared folder, an inherited value is *kept*:
-    /// `OMARCHY_QEMU_GPU_STATE_ROOT` is the documented development and test
+    /// `OMAKASEBSD_VM_STATE_ROOT` is the documented development and test
     /// override, and the storage suite drives the whole library through it. A
     /// leaked value here only relocates VM data, so the override wins over the
     /// stored preference rather than being stripped for safety.
@@ -443,7 +443,7 @@ struct StorageLocationMenuState: Equatable {
     let isExternal: Bool
     let problem: String?
     let warning: String?
-    /// True when OMARCHY_QEMU_GPU_STATE_ROOT decided this location, overriding
+    /// True when OMAKASEBSD_VM_STATE_ROOT decided this location, overriding
     /// whatever the user picked. The menu must report the workspace a launch or
     /// reset will actually act on, not the one merely stored in preferences.
     let isEnvironmentOverride: Bool

@@ -31,7 +31,7 @@ assert_rejected() {
   if [[ -n $expected_error ]]; then
     assert_contains "$QEMU_PORT_FORWARDING_ERROR" "$expected_error"
   fi
-  assert_eq "$QEMU_PORT_FORWARDING_NETDEV" 'user,id=omarchy-net'
+  assert_eq "$QEMU_PORT_FORWARDING_NETDEV" 'user,id=vm-net'
   assert_eq "$QEMU_PORT_FORWARDING_CANONICAL" ''
   assert_eq "$QEMU_PORT_FORWARDING_SUMMARY" disabled
   assert_eq "$QEMU_PORT_FORWARDING_RULE_COUNT" 0
@@ -39,7 +39,7 @@ assert_rejected() {
 }
 
 qemu_port_forwarding_configure ''
-assert_eq "$QEMU_PORT_FORWARDING_NETDEV" 'user,id=omarchy-net'
+assert_eq "$QEMU_PORT_FORWARDING_NETDEV" 'user,id=vm-net'
 assert_eq "$QEMU_PORT_FORWARDING_CANONICAL" ''
 assert_eq "$QEMU_PORT_FORWARDING_SUMMARY" disabled
 assert_eq "$QEMU_PORT_FORWARDING_RULE_COUNT" 0
@@ -49,7 +49,7 @@ assert_eq "$QEMU_PORT_FORWARDING_ERROR" ''
 qemu_port_forwarding_configure 'tcp:8080:3000'
 assert_eq \
   "$QEMU_PORT_FORWARDING_NETDEV" \
-  'user,id=omarchy-net,hostfwd=tcp:127.0.0.1:8080-:3000'
+  'user,id=vm-net,hostfwd=tcp:127.0.0.1:8080-:3000'
 assert_eq "$QEMU_PORT_FORWARDING_CANONICAL" 'tcp:8080:3000'
 assert_eq \
   "$QEMU_PORT_FORWARDING_SUMMARY" \
@@ -60,7 +60,7 @@ assert_eq "$QEMU_PORT_FORWARDING_ENABLES_SSH" 0
 qemu_port_forwarding_configure 'udp:5353:5353;tcp:2222:22;udp:2222:22'
 assert_eq \
   "$QEMU_PORT_FORWARDING_NETDEV" \
-  'user,id=omarchy-net,hostfwd=udp:127.0.0.1:5353-:5353,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=udp:127.0.0.1:2222-:22'
+  'user,id=vm-net,hostfwd=udp:127.0.0.1:5353-:5353,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=udp:127.0.0.1:2222-:22'
 assert_eq \
   "$QEMU_PORT_FORWARDING_CANONICAL" \
   'udp:5353:5353;tcp:2222:22;udp:2222:22'
@@ -128,7 +128,7 @@ assert_rejected "$oversized" "exceeds $QEMU_PORT_FORWARDING_MAX_INPUT_BYTES byte
 qemu_port_forwarding_configure 'udp:53:53'
 assert_eq \
   "$QEMU_PORT_FORWARDING_NETDEV" \
-  'user,id=omarchy-net,hostfwd=udp:127.0.0.1:53-:53'
+  'user,id=vm-net,hostfwd=udp:127.0.0.1:53-:53'
 assert_eq "$QEMU_PORT_FORWARDING_ERROR" ''
 assert_eq "$QEMU_PORT_FORWARDING_ENABLES_SSH" 0
 

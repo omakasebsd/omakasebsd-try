@@ -28,7 +28,7 @@ struct StartMenuPresentationTests {
         #expect(single.grantedStatusLabel == "●  1 Port")
         #expect(single.compactDetailLines == [
             "Mac: localhost:2222",
-            "Omarchy: port 22 · TCP",
+            "OmakaseBSD: port 22 · TCP",
         ])
 
         let multiple = StartMenuPresentation.portForwarding(mappings: [
@@ -46,8 +46,8 @@ struct StartMenuPresentationTests {
     @Test("immersive guidance distinguishes windowed and fullscreen launch")
     func immersiveGuidance() {
         #expect(StartMenuPresentation.immersiveDetail(isEnabled: true)
-            == "Omarchy opens Full Screen with the Mac menu bar and Dock hidden.")
+            == "OmakaseBSD opens Full Screen with the Mac menu bar and Dock hidden.")
         #expect(StartMenuPresentation.immersiveDetail(isEnabled: false)
-            == "Omarchy opens in a window with the Mac menu bar and Dock available.")
+            == "OmakaseBSD opens in a window with the Mac menu bar and Dock available.")
     }
 }

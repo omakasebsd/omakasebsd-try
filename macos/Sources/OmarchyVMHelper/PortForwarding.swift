@@ -35,7 +35,7 @@ enum PortForwardPolicyError: LocalizedError, Equatable {
         case .invalidHostPort(let port):
             "The Mac port must be between 1 and 65535 (received \(port))."
         case .invalidGuestPort(let port):
-            "The Omarchy port must be between 1 and 65535 (received \(port))."
+            "The OmakaseBSD port must be between 1 and 65535 (received \(port))."
         case .duplicateHostPort(let transport, let port):
             "Mac \(transport.displayName) port \(port) is already mapped."
         case .tooManyMappings(let maximum):
@@ -46,7 +46,7 @@ enum PortForwardPolicyError: LocalizedError, Equatable {
 
 /// Shared validation and serialization rules for the menu, preferences, and launcher.
 enum PortForwardPolicy {
-    static let environmentKey = "OMARCHY_QEMU_GPU_PORT_FORWARDS"
+    static let environmentKey = "OMAKASEBSD_VM_PORT_FORWARDS"
     static let guestToHostAddress = "10.0.2.2"
     static let maximumMappings = 32
     static let validPortRange = 1...65_535

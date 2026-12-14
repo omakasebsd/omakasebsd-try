@@ -167,7 +167,7 @@ enum VMWorkspaceTransfer {
               info.st_uid == getuid(), info.st_nlink == 1, info.st_mode & 0o7777 == 0o600,
               fcntl(fd, F_SETLK, &lock) == 0 else {
             close(fd)
-            throw HelperError.io("This VM is open or its lock is unsafe. Shut down Omarchy normally before changing its files.")
+            throw HelperError.io("This VM is open or its lock is unsafe. Shut down OmakaseBSD normally before changing its files.")
         }
         return fd
     }

@@ -165,7 +165,7 @@ struct PortForwardingPreferenceStoreTests {
     }
 
     private final class DefaultsFixture {
-        let suiteName = "dev.tryomarchy.native.tests.\(UUID().uuidString)"
+        let suiteName = "org.omakasebsd.try.tests.\(UUID().uuidString)"
         let defaults: UserDefaults
         let store: PortForwardingPreferenceStore
 

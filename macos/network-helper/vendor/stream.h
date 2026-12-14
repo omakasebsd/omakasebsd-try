@@ -1,6 +1,6 @@
 /* Local stream framing fixes for socket_vmnet; see ../README.md. */
-#ifndef OMARCHY_VMNET_STREAM_H
-#define OMARCHY_VMNET_STREAM_H
+#ifndef OMAKASEBSD_VMNET_STREAM_H
+#define OMAKASEBSD_VMNET_STREAM_H
 #include <errno.h>
 #include <poll.h>
 #include <sys/uio.h>

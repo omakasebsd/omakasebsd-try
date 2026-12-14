@@ -164,7 +164,7 @@ private struct Fixture {
             ["url": "https://\(server.host)/part\(index + 1)", "bytes": part.count, "sha256": sha256(part)] as [String: Any]
         }
         let json: [String: Any] = [
-            "format": 1, "kind": "try-omarchy-factory-download", "identity": String(repeating: "a", count: 64),
+            "format": 1, "kind": "omakasebsd-try-factory-download", "identity": String(repeating: "a", count: 64),
             "image": ["bytes": parts.reduce(0) { $0 + $1.count }, "sha256": sha256(parts.reduce(Data(), +))], "parts": entries,
         ]
         manifest = try #require(FactoryDownloadManifest.decode(JSONSerialization.data(withJSONObject: json)))
@@ -410,7 +410,7 @@ struct FactoryImageDownloadTests {
 struct FactoryDownloadManifestTests {
     private func json(parts: [[String: Any]], bytes: Int = 10) -> Data {
         try! JSONSerialization.data(withJSONObject: [
-            "format": 1, "kind": "try-omarchy-factory-download", "identity": String(repeating: "b", count: 64),
+            "format": 1, "kind": "omakasebsd-try-factory-download", "identity": String(repeating: "b", count: 64),
             "image": ["bytes": bytes, "sha256": String(repeating: "c", count: 64)], "parts": parts,
         ] as [String: Any])
     }
@@ -422,8 +422,8 @@ struct FactoryDownloadManifestTests {
     @Test("parts become consecutive ranges of the image")
     func offsets() throws {
         let manifest = try #require(FactoryDownloadManifest.decode(json(parts: [
-            part("https://github.com/omacom/try-omarchy/releases/download/v1.0.0/a.001"),
-            part("https://github.com/omacom/try-omarchy/releases/download/v1.0.0/a.002"),
+            part("https://downloads.example/omakasebsd-try/releases/download/v1.0.0/a.001"),
+            part("https://downloads.example/omakasebsd-try/releases/download/v1.0.0/a.002"),
         ])))
         #expect(manifest.parts.map(\.offset) == [0, 5])
         #expect(manifest.parts.map(\.end) == [5, 10])
@@ -456,7 +456,7 @@ struct FactoryDownloadManifestTests {
     func titles() {
         let total: Int64 = 3_036_546_680
         let half = FactoryDownloadProgress(phase: .downloading, completedBytes: total / 2, totalBytes: total)
-        #expect(half.title == "Downloading Omarchy")
+        #expect(half.title == "Downloading OmakaseBSD")
         #expect(half.caption == "1.5 of 3.0 GB")
         let retrying = FactoryDownloadProgress(phase: .retrying, completedBytes: 0, totalBytes: total)
         #expect(retrying.title == "Reconnecting")
@@ -471,7 +471,7 @@ struct FactoryImagePreparationTests {
 
     private func manifest() throws -> FactoryDownloadManifest {
         try #require(FactoryDownloadManifest.decode(JSONSerialization.data(withJSONObject: [
-            "format": 1, "kind": "try-omarchy-factory-download", "identity": identity,
+            "format": 1, "kind": "omakasebsd-try-factory-download", "identity": identity,
             "image": ["bytes": 4, "sha256": String(repeating: "f", count: 64)],
             "parts": [["url": "https://example.com/a", "bytes": 4, "sha256": String(repeating: "f", count: 64)]],
         ] as [String: Any])))

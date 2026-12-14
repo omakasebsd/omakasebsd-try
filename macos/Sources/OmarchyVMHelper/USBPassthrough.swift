@@ -167,7 +167,7 @@ enum HostUSBDevices {
 /// Translates a chosen device into the exact `usb-host` property string the
 /// launcher script validates.
 enum USBPassthroughPolicy {
-    static let environmentKey = "OMARCHY_QEMU_GPU_USB_HOST"
+    static let environmentKey = "OMAKASEBSD_VM_USB_HOST"
 
     static func isValid(_ device: USBDeviceIdentity) -> Bool {
         (0...0xFFFF).contains(device.vendorId) && (0...0xFFFF).contains(device.productId)
@@ -195,7 +195,7 @@ struct USBPassthroughLaunchConfiguration: Equatable {
     ///
     /// A value already present in the environment wins and is passed through
     /// untouched, matching how the VM data folder treats its own override: a
-    /// developer running `OMARCHY_QEMU_GPU_USB_HOST=… make run` gets exactly
+    /// developer running `OMAKASEBSD_VM_USB_HOST=… make run` gets exactly
     /// what they asked for, and the start menu says so instead of silently
     /// replacing it.
     static func make(

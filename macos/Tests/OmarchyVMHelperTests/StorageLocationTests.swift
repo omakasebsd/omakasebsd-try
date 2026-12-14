@@ -185,7 +185,7 @@ struct StorageLocationPolicyTests {
                 [.posixPermissions: 0o600], ofItemAtPath: marker.path
             )
         case "wrong content":
-            try Data("omarchy-qemu-storage-root-v2\n".utf8).write(to: marker)
+            try Data("omakasebsd-vm-storage-root-v2\n".utf8).write(to: marker)
             try FileManager.default.setAttributes(
                 [.posixPermissions: 0o600], ofItemAtPath: marker.path
             )
@@ -608,7 +608,7 @@ struct StorageLocationLaunchConfigurationTests {
         let support = try #require(FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
         ).first)
-        #expect(root == support.appendingPathComponent("Try Omarchy/VM/v1", isDirectory: true).standardizedFileURL)
+        #expect(root == support.appendingPathComponent("Try OmakaseBSD/VM/v1", isDirectory: true).standardizedFileURL)
     }
 
     @Test("a rejected preference does not reach the launcher")

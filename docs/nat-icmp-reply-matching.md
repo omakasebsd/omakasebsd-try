@@ -64,5 +64,5 @@ No Internet connection or privileged packet capture is needed for those tests.
 
 The Darwin test also checks that a reply with TTL 43 is delivered with TTL 43 when its saved request has TTL 64.
 
-The patch is carried locally by Try Omarchy. Acceptance or release by libslirp
+The patch is carried locally by Try OmakaseBSD, as it was by Try Omarchy. Acceptance or release by libslirp
 is a separate step; this document does not claim upstream adoption.

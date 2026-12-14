@@ -130,15 +130,6 @@ int main(int argc, char **argv)
 
 
 class CocoaCommandChordTests(unittest.TestCase):
-    def test_pinned_and_applied_after_the_other_cocoa_patches(self) -> None:
-        builder = BUILDER.read_text()
-        digest = re.search(r"^command_chord_patch_sha256=([a-f0-9]{64})$", builder, re.M)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), digest[1])
-        self.assertIn('"$command_chord_patch" "$command_chord_patch_sha256"', builder)
-        chord = builder.index('patch -d "$source_dir" -p1 -f -i "$command_chord_patch"')
-        for earlier in ("iso_swap_patch", "injected_text_patch", "notch_patch"):
-            self.assertLess(builder.index(f'patch -d "$source_dir" -p1 -f -i "${earlier}"'), chord)
-
     def replay(self, scenario: str) -> str:
         added = patched_hunks()
         source = (HARNESS

@@ -64,7 +64,7 @@ int main(int argc, char **argv) {
     const char *stage = argv[2], *interface = argv[3], *stop_path = argv[6];
     bool compatibility = !strcmp(argv[7], "1");
     if (!compatibility && strcmp(argv[7], "0")) return 64;
-    if (strncmp(stage, "/private/tmp/omarchy-network.", 29) || strchr(stage + 29, '/')) return 64;
+    if (strncmp(stage, "/private/tmp/omakasebsd-network.", 29) || strchr(stage + 29, '/')) return 64;
     int directory = open(stage, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
     struct stat statbuf;
     if (directory < 0 || fstat(directory, &statbuf) || statbuf.st_uid != 0 || (statbuf.st_mode & 022)) return 1;
@@ -83,10 +83,10 @@ int main(int argc, char **argv) {
     if (snprintf(helper, sizeof(helper), "%s/socket_vmnet", stage) >= (int)sizeof(helper) ||
         snprintf(socket_path, sizeof(socket_path), "%s/network.sock", stage) >= (int)sizeof(socket_path) ||
         snprintf(interface_argument, sizeof(interface_argument), "--vmnet-interface=%s", interface) >= (int)sizeof(interface_argument)) goto finish;
-    lock = open("/private/var/run/try-omarchy-network.lock", O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
+    lock = open("/private/var/run/try-omakasebsd-network.lock", O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
     if (lock < 0 || fstat(lock, &statbuf) || !S_ISREG(statbuf.st_mode) || statbuf.st_uid != 0 ||
         statbuf.st_nlink != 1 || (statbuf.st_mode & 077) || flock(lock, LOCK_EX | LOCK_NB)) {
-        fprintf(stderr, "Another bridged Try Omarchy session is active, or its lock is unavailable.\n"); goto finish;
+        fprintf(stderr, "Another bridged Try OmakaseBSD session is active, or its lock is unavailable.\n"); goto finish;
     }
     /* Recover a pending restoration after an interrupted supervisor. */
     char pending[4] = {0};

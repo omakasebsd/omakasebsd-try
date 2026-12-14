@@ -23,13 +23,6 @@ def block(source, marker):
 
 
 class InjectedTextTests(unittest.TestCase):
-    def test_build_uses_verified_patch(self):
-        builder = (ROOT / 'macos/build-qemu-gpu-runtime.sh').read_text()
-        digest = hashlib.sha256(PATCH.read_bytes()).hexdigest()
-        self.assertIn(f'injected_text_patch_sha256={digest}', builder)
-        self.assertIn('"$injected_text_patch" "$injected_text_patch_sha256"', builder)
-        self.assertIn('patch -d "$source_dir" -p1 -f -i "$injected_text_patch"', builder)
-
     @unittest.skipUnless(platform.system() == 'Darwin', 'requires macOS keyboard layouts')
     def test_real_events_preserve_keyboard_behavior(self):
         added = '\n'.join(line[1:] for line in PATCH.read_text().splitlines()

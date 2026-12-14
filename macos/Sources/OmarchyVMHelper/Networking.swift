@@ -42,11 +42,11 @@ struct VMNetworkPreferenceStore {
 }
 
 enum VMNetworkPolicy {
-    static let modeKey = "OMARCHY_NETWORK_MODE"
-    static let interfaceKey = "OMARCHY_NETWORK_INTERFACE"
-    static let compatibilityKey = "OMARCHY_NETWORK_WIFI_COMPATIBILITY"
-    static let sshKey = "OMARCHY_NETWORK_BRIDGED_SSH"
-    static let ownerKey = "OMARCHY_NETWORK_OWNER_PID"
+    static let modeKey = "OMAKASEBSD_NETWORK_MODE"
+    static let interfaceKey = "OMAKASEBSD_NETWORK_INTERFACE"
+    static let compatibilityKey = "OMAKASEBSD_NETWORK_WIFI_COMPATIBILITY"
+    static let sshKey = "OMAKASEBSD_NETWORK_BRIDGED_SSH"
+    static let ownerKey = "OMAKASEBSD_NETWORK_OWNER_PID"
     static let keys = [modeKey, interfaceKey, compatibilityKey, sshKey, ownerKey]
 
     static var supportsWiFiCompatibility: Bool {
@@ -88,7 +88,7 @@ struct VMBridgeInterface: Equatable {
 enum VMBridgeInterfaces {
     static func available() -> [VMBridgeInterface] {
         guard let resources = Bundle.main.resourceURL else { return [] }
-        let helper = resources.appendingPathComponent("network/omarchy-network-supervisor")
+        let helper = resources.appendingPathComponent("network/omakasebsd-network-supervisor")
         let process = Process()
         let pipe = Pipe()
         process.executableURL = helper
@@ -121,11 +121,11 @@ enum NetworkStartupFailure {
             return "The selected network adapter is unavailable. Reconnect it, or open Networking and select another adapter or Shared connection (NAT), then try again."
         }
         if standardError.contains("Another bridged session is still active or finishing cleanup.") ||
-            standardError.contains("Another bridged Try Omarchy session is active, or its lock is unavailable.") {
-            return "Another bridged Omarchy VM is running or finishing shutdown. Shut it down and wait a moment, or choose NAT for this VM."
+            standardError.contains("Another bridged Try OmakaseBSD session is active, or its lock is unavailable.") {
+            return "Another bridged OmakaseBSD VM is running or finishing shutdown. Shut it down and wait a moment, or choose NAT for this VM."
         }
         if standardError.contains("Bridged networking could not start.") {
-            return "Bridged networking could not start. Shut down any bridged Omarchy VM, then use Set Up / Repair Networking, or choose NAT."
+            return "Bridged networking could not start. Shut down any bridged OmakaseBSD VM, then use Set Up / Repair Networking, or choose NAT."
         }
         return nil
     }

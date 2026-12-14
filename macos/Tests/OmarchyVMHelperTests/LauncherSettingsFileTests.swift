@@ -194,22 +194,22 @@ struct LauncherSettingsFileTests {
     func runModeFollowsLaterLegacyChanges() throws {
         let fixture = try LauncherSettingsFixture()
         try fixture.markWorkspace()
-        let folder = fixture.root.appendingPathComponent("Try Omarchy", isDirectory: true)
+        let folder = fixture.root.appendingPathComponent("Try OmakaseBSD", isDirectory: true)
         let pointer = {
             StorageLocationPreferenceStore(storage: LauncherSettingsFile.storageLocation(
                 legacy: fixture.legacy, legacyIsWritable: false, directory: folder))
         }
         VMResourcePreferenceStore(defaults: fixture.legacy).save(VMResources(cpuCount: 4, memoryGiB: 8))
         try StorageLocationPreferenceStore(defaults: fixture.legacy)
-            .save(StorageLocationPreference(containerPath: "/Volumes/Old/Omarchy"))
+            .save(StorageLocationPreference(containerPath: "/Volumes/Old/OmakaseBSD"))
         #expect(VMResourcePreferenceStore(storage: fixture.vmSettings(writable: false)).load()?.memoryGiB == 8)
-        #expect(pointer().load().containerPath == "/Volumes/Old/Omarchy")
+        #expect(pointer().load().containerPath == "/Volumes/Old/OmakaseBSD")
 
         VMResourcePreferenceStore(defaults: fixture.legacy).save(VMResources(cpuCount: 4, memoryGiB: 12))
         try StorageLocationPreferenceStore(defaults: fixture.legacy)
-            .save(StorageLocationPreference(containerPath: "/Volumes/New/Omarchy"))
+            .save(StorageLocationPreference(containerPath: "/Volumes/New/OmakaseBSD"))
         #expect(VMResourcePreferenceStore(storage: fixture.vmSettings(writable: false)).load()?.memoryGiB == 12)
-        #expect(pointer().load().containerPath == "/Volumes/New/Omarchy")
+        #expect(pointer().load().containerPath == "/Volumes/New/OmakaseBSD")
 
         try StorageLocationPreferenceStore(defaults: fixture.legacy).save(.default)
         #expect(pointer().load() == .default)
@@ -340,14 +340,14 @@ struct LauncherSettingsFileTests {
     @Test("the VM folder choice lives in its own file outside any VM folder")
     func storageLocationPointer() throws {
         let fixture = try LauncherSettingsFixture()
-        let folder = fixture.root.appendingPathComponent("Try Omarchy", isDirectory: true)
+        let folder = fixture.root.appendingPathComponent("Try OmakaseBSD", isDirectory: true)
         let pointer = folder.appendingPathComponent(LauncherSettingsFile.storageLocationFileName)
         let store = {
             StorageLocationPreferenceStore(storage: LauncherSettingsFile.storageLocation(legacy: nil, directory: folder))
         }
         #expect(store().load() == .default)
-        try store().save(StorageLocationPreference(containerPath: "/Volumes/Drive/Omarchy"))
-        #expect(store().load() == StorageLocationPreference(containerPath: "/Volumes/Drive/Omarchy"))
+        try store().save(StorageLocationPreference(containerPath: "/Volumes/Drive/OmakaseBSD"))
+        #expect(store().load() == StorageLocationPreference(containerPath: "/Volumes/Drive/OmakaseBSD"))
         let attributes = try FileManager.default.attributesOfItem(atPath: folder.path)
         #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o700)
         #expect(FileManager.default.fileExists(atPath: pointer.path))
@@ -375,29 +375,29 @@ struct LauncherSettingsFileTests {
     @Test("a VM folder choice that cannot be saved fails, so a move never looks complete")
     func storageLocationSaveFailureThrows() throws {
         let fixture = try LauncherSettingsFixture()
-        let folder = fixture.root.appendingPathComponent("Try Omarchy", isDirectory: true)
+        let folder = fixture.root.appendingPathComponent("Try OmakaseBSD", isDirectory: true)
         let store = StorageLocationPreferenceStore(
             storage: LauncherSettingsFile.storageLocation(legacy: nil, directory: folder))
-        try store.save(StorageLocationPreference(containerPath: "/Volumes/Old/Omarchy"))
+        try store.save(StorageLocationPreference(containerPath: "/Volumes/Old/OmakaseBSD"))
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
 
         #expect(throws: HelperError.self) {
-            try store.save(StorageLocationPreference(containerPath: "/Volumes/New/Omarchy"))
+            try store.save(StorageLocationPreference(containerPath: "/Volumes/New/OmakaseBSD"))
         }
-        #expect(store.load() == StorageLocationPreference(containerPath: "/Volumes/Old/Omarchy"))
+        #expect(store.load() == StorageLocationPreference(containerPath: "/Volumes/Old/OmakaseBSD"))
     }
 
     @Test("the full app's VM folder choice moves into the pointer file, creating its folder")
     func migratesStorageLocation() throws {
         let fixture = try LauncherSettingsFixture()
-        let folder = fixture.root.appendingPathComponent("Try Omarchy", isDirectory: true)
+        let folder = fixture.root.appendingPathComponent("Try OmakaseBSD", isDirectory: true)
         try StorageLocationPreferenceStore(defaults: fixture.legacy)
-            .save(StorageLocationPreference(containerPath: "/Volumes/Drive/Omarchy"))
+            .save(StorageLocationPreference(containerPath: "/Volumes/Drive/OmakaseBSD"))
         let migrated = StorageLocationPreferenceStore(
             storage: LauncherSettingsFile.storageLocation(legacy: fixture.legacy, directory: folder)
         ).load()
-        #expect(migrated == StorageLocationPreference(containerPath: "/Volumes/Drive/Omarchy"))
+        #expect(migrated == StorageLocationPreference(containerPath: "/Volumes/Drive/OmakaseBSD"))
         #expect(fixture.legacy.data(forKey: StorageLocationPreferenceStore.key) == nil)
         #expect(StorageLocationPreferenceStore(
             storage: LauncherSettingsFile.storageLocation(legacy: nil, directory: folder)
@@ -407,8 +407,8 @@ struct LauncherSettingsFileTests {
     @Test("the run mode finds a VM folder chosen in a full app that has not moved it yet")
     func runModeReadsTheFullAppsStorageLocation() throws {
         let fixture = try LauncherSettingsFixture()
-        let folder = fixture.root.appendingPathComponent("Try Omarchy", isDirectory: true)
-        let chosen = StorageLocationPreference(containerPath: "/Volumes/Drive/Omarchy")
+        let folder = fixture.root.appendingPathComponent("Try OmakaseBSD", isDirectory: true)
+        let chosen = StorageLocationPreference(containerPath: "/Volumes/Drive/OmakaseBSD")
         try StorageLocationPreferenceStore(defaults: fixture.legacy).save(chosen)
         let runMode = StorageLocationPreferenceStore(storage: LauncherSettingsFile.storageLocation(
             legacy: fixture.legacy, legacyIsWritable: false, directory: folder))

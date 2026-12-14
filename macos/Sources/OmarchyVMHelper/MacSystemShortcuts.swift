@@ -1,7 +1,7 @@
 import AppKit
 import Carbon
 
-/// macOS's own shortcuts that people most often want to keep while Omarchy
+/// macOS's own shortcuts that people most often want to keep while OmakaseBSD
 /// is focused, bound as the person set them in System Settings.
 enum MacSystemShortcuts {
     struct Pick: Equatable {

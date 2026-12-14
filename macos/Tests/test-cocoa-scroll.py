@@ -122,15 +122,5 @@ int main(void)
         self.assertIn("Preserve discrete mouse-wheel behavior exactly", source)
         self.assertNotIn("cocoa_pinch_update(&pinch", source)
 
-    def test_builder_verifies_exact_patch(self):
-        builder = (ROOT / "macos/build-qemu-gpu-runtime.sh").read_text()
-        expected = re.search(
-            r"^precise_scroll_patch_sha256=([a-f0-9]{64})$", builder, re.M
-        )
-        self.assertIsNotNone(expected)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), expected[1])
-        self.assertIn('patch -d "$source_dir" -p1 -f -i "$precise_scroll_patch"', builder)
-
-
 if __name__ == "__main__":
     unittest.main()

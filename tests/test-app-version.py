@@ -34,7 +34,7 @@ class AppVersionTests(unittest.TestCase):
         self.original = plistlib.dumps({
             "CFBundleShortVersionString": "0.4.0",
             "CFBundleVersion": "5",
-            "CFBundleIdentifier": "dev.tryomarchy.native",
+            "CFBundleIdentifier": "org.omakasebsd.try",
         })
 
     def git(self, *arguments: str) -> str:
@@ -51,7 +51,7 @@ class AppVersionTests(unittest.TestCase):
             check=True, capture_output=True, text=True,
         )
         value = plistlib.loads(self.plist.read_bytes())
-        self.assertEqual("dev.tryomarchy.native", value["CFBundleIdentifier"])
+        self.assertEqual("org.omakasebsd.try", value["CFBundleIdentifier"])
         return value
 
     def preflight(self, expected_error: str | None = None) -> None:
@@ -72,7 +72,7 @@ class AppVersionTests(unittest.TestCase):
         value = self.stamp()
         self.assertEqual("1.2.3", value["CFBundleShortVersionString"])
         self.assertEqual("1", value["CFBundleVersion"])
-        self.assertEqual("v1.2.3", value["TryOmarchyBuildDescribe"])
+        self.assertEqual("v1.2.3", value["TryOmakaseBSDBuildDescribe"])
         self.preflight()
 
     def test_untracked_source_is_dirty_until_committed(self) -> None:
@@ -84,13 +84,13 @@ class AppVersionTests(unittest.TestCase):
                     self.git("add", "added.swift")
                 value = self.stamp()
                 self.assertEqual("0.0.0", value["CFBundleShortVersionString"])
-                self.assertEqual("v1.2.3-dirty", value["TryOmarchyBuildDescribe"])
+                self.assertEqual("v1.2.3-dirty", value["TryOmakaseBSDBuildDescribe"])
                 self.preflight("worktree must be clean")
         self.git("commit", "-qm", "Add source")
         value = self.stamp()
         self.assertEqual("0.0.0", value["CFBundleShortVersionString"])
         self.assertEqual("2", value["CFBundleVersion"])
-        self.assertRegex(value["TryOmarchyBuildDescribe"], r"^v1\.2\.3-1-g[0-9a-f]+$")
+        self.assertRegex(value["TryOmakaseBSDBuildDescribe"], r"^v1\.2\.3-1-g[0-9a-f]+$")
         self.preflight("HEAD must carry an exact")
 
     def test_modified_tracked_source_is_dirty(self) -> None:
@@ -98,7 +98,7 @@ class AppVersionTests(unittest.TestCase):
         self.source.write_text("// modified source\n")
         value = self.stamp()
         self.assertEqual("0.0.0", value["CFBundleShortVersionString"])
-        self.assertEqual("v1.2.3-dirty", value["TryOmarchyBuildDescribe"])
+        self.assertEqual("v1.2.3-dirty", value["TryOmakaseBSDBuildDescribe"])
         self.preflight("worktree must be clean")
 
     def test_untagged_and_non_release_tags(self) -> None:

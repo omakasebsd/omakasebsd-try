@@ -82,18 +82,5 @@ int main(void)
                                      env={**environment, "TRYOMARCHY_APP_NAP": "1"})
             self.assertEqual(allowed.stdout.strip(), "Try Omarchy: App Nap allowed (TRYOMARCHY_APP_NAP=1)")
 
-    def test_builder_verifies_exact_patch_after_cocoa_patches(self) -> None:
-        builder = BUILDER.read_text(encoding="utf-8")
-        expected = re.search(r"^no_app_nap_patch_sha256=([a-f0-9]{64})$", builder, re.M)
-        self.assertIsNotNone(expected)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), expected.group(1))
-        apply = 'patch -d "$source_dir" -p1 -f -i "$no_app_nap_patch"'
-        # After every other Cocoa patch: its context is their cocoa_main.
-        cocoa = re.findall(r'^patch -d "\$source_dir" -p1 -f -i "\$([a-z_]+)"$', builder, re.M)
-        position = cocoa.index("no_app_nap_patch")
-        self.assertGreater(position, cocoa.index("minimum_guest_size_patch"))
-        self.assertIn(apply, builder)
-
-
 if __name__ == "__main__":
     unittest.main()

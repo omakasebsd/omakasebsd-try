@@ -110,7 +110,7 @@ struct StartupPreferenceStoreTests {
             preference: preference)?.path == "/private/tmp/override-vm")
         #expect(QEMUGPUStorageSpaceEstimate.storageRootURL(environment: [:])?.path
                 == FileManager.default.homeDirectoryForCurrentUser
-                    .appendingPathComponent("Library/Application Support/Try Omarchy/VM/v1").path)
+                    .appendingPathComponent("Library/Application Support/Try OmakaseBSD/VM/v1").path)
     }
 
     @Test("Only an existing VM with an enabled preference and no Option override skips the menu",

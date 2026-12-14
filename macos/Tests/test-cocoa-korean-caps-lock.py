@@ -976,23 +976,11 @@ int main(void)
             )
             self.assertEqual(subprocess.run([str(binary)], check=False).returncode, 0)
 
-    def test_builder_pins_and_applies_the_patch_after_the_input_patches(self) -> None:
-        builder = BUILDER.read_text(encoding="utf-8")
-        expected = re.search(r"^korean_caps_lock_patch_sha256=([a-f0-9]{64})$", builder, re.M)
-        self.assertIsNotNone(expected)
-        self.assertEqual(hashlib.sha256(PATCH.read_bytes()).hexdigest(), expected.group(1))
-        self.assertIn('verify_file_sha "Try Omarchy Cocoa Korean Caps Lock patch"', builder)
-        applied = re.findall(r'^patch -d "\$source_dir" -p1 -f -i "\$(\w+)"$', builder, re.MULTILINE)
-        # Only the pointer-mapping, pointer modifier, multi-display, guest-layout, host-shortcuts and release-key patches, made against this one, come later.
-        self.assertEqual(applied[applied.index("korean_caps_lock_patch") + 1:],
-                         ["pointer_mapping_patch", "pointer_modifiers_patch", "multi_display_patch",
-                          "guest_layout_patch", "host_shortcuts_patch", "release_key_patch"])
-
     def test_runner_sets_the_mode_only_from_the_helper_and_never_on_jis(self) -> None:
         runner = RUNNER.read_text(encoding="utf-8")
-        self.assertIn("unset TRYOMARCHY_CAPS_LOCK\nif [[ $keyboard != jis ]]; then", runner)
+        self.assertIn("unset OMAKASEBSD_CAPS_LOCK\nif [[ $keyboard != jis ]]; then", runner)
         self.assertIn("--host-caps-lock-input", runner)
-        self.assertIn("hangul | input-method) export TRYOMARCHY_CAPS_LOCK=$caps_lock_input ;;", runner)
+        self.assertIn("hangul | input-method) export OMAKASEBSD_CAPS_LOCK=$caps_lock_input ;;", runner)
         self.assertNotIn("tryomarchy.caps_lock", runner)
 
 

@@ -7,7 +7,7 @@ struct VMTransferProgress: Codable, Equatable {
     var completedBytes: Int64 = 0
     var totalBytes: Int64 = 0
 
-    static let prefix = "try-omarchy-transfer:"
+    static let prefix = "omakasebsd-try-transfer:"
     var fraction: Double? {
         guard phase == .verifying, totalBytes > 0 else { return nil }
         return min(1, max(0, Double(completedBytes) / Double(totalBytes)))

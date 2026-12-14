@@ -88,13 +88,5 @@ int main(void) {{
         self.assertIn("qemu_input_map_qcode_to_linux[qcode]", added)
         self.assertIn("mask |= CGEventMaskBit(14", added)
 
-    def test_runtime_applies_it_after_host_keys(self) -> None:
-        builder = BUILDER.read_text(encoding="utf-8")
-        host_keys = builder.index('patch -d "$source_dir" -p1 -f -i "$host_keys_patch"')
-        media_keys = builder.index('patch -d "$source_dir" -p1 -f -i "$media_keys_patch"')
-        self.assertLess(host_keys, media_keys)
-        self.assertIn('verify_file_sha "Try Omarchy Cocoa media-keys patch"', builder)
-
-
 if __name__ == "__main__":
     unittest.main()

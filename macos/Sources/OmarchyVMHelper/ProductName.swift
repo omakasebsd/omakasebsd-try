@@ -3,10 +3,10 @@ import Foundation
 /// The app a person sees running the VM. The launcher names the guest's
 /// window, its Dock entry and its menus after it.
 enum ProductName {
-    static let environmentKey = "OMARCHY_PRODUCT_NAME"
+    static let environmentKey = "OMAKASEBSD_PRODUCT_NAME"
     /// The guest window's Dock icon.
-    static let iconEnvironmentKey = "OMARCHY_PRODUCT_ICON"
-    static let defaultName = "Try Omarchy"
+    static let iconEnvironmentKey = "OMAKASEBSD_PRODUCT_ICON"
+    static let defaultName = "Try OmakaseBSD"
 
     static var current: String {
         ProcessInfo.processInfo.environment[environmentKey].flatMap(validated) ?? defaultName
@@ -27,7 +27,7 @@ enum AppVersion {
 
     static func label(info: [String: Any]) -> String {
         let shortVersion = info["CFBundleShortVersionString"] as? String
-        let describe = info["TryOmarchyBuildDescribe"] as? String
+        let describe = info["TryOmakaseBSDBuildDescribe"] as? String
         if let shortVersion, let describe, describe == "v\(shortVersion)" {
             return "Version \(shortVersion)"
         }

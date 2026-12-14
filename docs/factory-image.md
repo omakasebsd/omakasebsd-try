@@ -1,0 +1,65 @@
+# Factory image
+
+The factory image is the disk every new VM starts from. The app copies it once into the storage folder and gives each VM an APFS clone of that copy, so a new VM or a reset costs no space.
+
+## The disk
+
+- A raw disk image, not qcow2, a whole number of 512-byte sectors.
+- A GPT partition table with an EFI system partition. The firmware is edk2 for QEMU's `virt` machine, so the ESP must hold a removable-media loader at `\EFI\BOOT\BOOTAA64.EFI`. OpenBSD's installer puts its own there.
+- The OpenBSD console on the framebuffer: `set tty fb0` in `/etc/boot.conf`. The VM's serial port goes to `console.log` in the storage folder, not to the window.
+- Drivers the guest uses: `vioblk` for the disk, `vio` for the network (DHCP), `viornd`, `viomb`, and `xhci` with `ukbd` and `ums` for the keyboard and tablet. The display is the firmware's framebuffer (`simplefb`), set up from a `bochs-display`.
+- Any size. The VM's disk is a sparse file of the image's size. The `OMAKASEBSD_VM_DISK_GIB` setting makes it larger, but nothing grows the partitions; the guest has to do that.
+
+`scripts/make-openbsd-test-image.sh` builds such a disk from the stock OpenBSD 8.0/arm64 installer: 8 GiB, user `omakase`, sshd on.
+
+## What the app carries
+
+`make factory` (part of `make build`) stages the image into `dist/guest/`, and `build-app.sh` copies that folder into the app as `Contents/Resources/guest/`:
+
+- `NAME.img.zst`: the disk, compressed with zstd. A raw `NAME.img` is compressed at level 10; an `.img.zst` is used as it is.
+- `factory.json`:
+
+  ```json
+  {
+    "format": 1,
+    "kind": "omakasebsd-factory",
+    "boot": "uefi",
+    "platform": "aarch64",
+    "source": "/path/NAME.img:8589934592:1765756800000000000",
+    "disk": {"path": "NAME.img", "bytes": 8589934592, "sha256": "…"},
+    "compressed": {"path": "NAME.img.zst", "bytes": 404636439, "sha256": "…"}
+  }
+  ```
+
+  `source` (path, size and modification time of the staged file) lets `make` skip staging an unchanged image. `disk.sha256` is the identity of the factory: the storage folder keeps one decompressed copy per identity. `compressed.sha256` is checked before anything is decompressed.
+- `SHA256SUMS` for the two files above.
+
+The launcher refuses a `factory.json` of another kind, format or boot.
+
+## Production downloads
+
+A release app does not carry the image. `build-app.sh --production --factory-download-url URL` runs `scripts/split-factory-image.py`, which cuts `NAME.img.zst` into parts of 1 GiB (`NAME.img.zst.001`, `.002`, …) for upload to URL, and writes `Contents/Resources/guest/download.json` in place of the image:
+
+```json
+{
+  "format": 1,
+  "kind": "omakasebsd-try-factory-download",
+  "identity": "<disk.sha256>",
+  "image": {"bytes": 404636439, "sha256": "<compressed.sha256>"},
+  "parts": [{"url": "URL/NAME.img.zst.001", "bytes": 1073741824, "sha256": "…"}]
+}
+```
+
+The app downloads the parts into `~/Library/Caches`, checks each part and the whole image, and then continues as with a bundled image. No release or download URL exists yet.
+
+## A local image in a dev build
+
+Point `make` at a raw or compressed image:
+
+```sh
+make build run FACTORY_IMAGE=/path/to/omakasebsd.img.zst
+```
+
+To keep the choice, put `FACTORY_IMAGE := /path/to/omakasebsd.img.zst` in `local.mk` (ignored by git). Without either, `make` takes the newest `.build/factory/*.img.zst`, where `make-openbsd-test-image.sh` writes.
+
+A new image does not replace an existing VM. Reset the VM in the launcher, or run `make reset`, to start from it.

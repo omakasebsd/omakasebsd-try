@@ -67,7 +67,7 @@ final class KeyboardRoutingEditor: NSObject, NSWindowDelegate {
 
         let heading = NativeSheetChrome.header(
             symbol: "keyboard", color: .systemGray, title: "Keyboard",
-            subtitle: "Choose which side gets the Mac's dedicated keys and shortcuts while Omarchy is focused. Changes apply on the next launch."
+            subtitle: "Choose which side gets the Mac's dedicated keys and shortcuts while OmakaseBSD is focused. Changes apply on the next launch."
         )
 
         configure(brightnessPopup, identifier: "brightness", accessibilityLabel: "Brightness keys")
@@ -97,7 +97,7 @@ final class KeyboardRoutingEditor: NSObject, NSWindowDelegate {
             ),
             NativeSheetChrome.row(
                 title: "Media",
-                detail: "Previous, play/pause, next (F7–F9). Only while Omarchy is focused.",
+                detail: "Previous, play/pause, next (F7–F9). Only while OmakaseBSD is focused.",
                 control: mediaPopup
             ),
         ])
@@ -107,7 +107,7 @@ final class KeyboardRoutingEditor: NSObject, NSWindowDelegate {
         brightnessPopup.widthAnchor.constraint(greaterThanOrEqualToConstant: 130).isActive = true
 
         let note = NativeSheetChrome.footnote(
-            "Volume and mute always stay with macOS. With \"Use F1, F2, etc. as standard function keys\" on, these keys reach Omarchy as F-keys."
+            "Volume and mute always stay with macOS. With \"Use F1, F2, etc. as standard function keys\" on, these keys reach OmakaseBSD as F-keys."
         )
 
         let shortcutsTitle = NativeSheetChrome.sectionTitle("Shortcuts")
@@ -115,13 +115,13 @@ final class KeyboardRoutingEditor: NSObject, NSWindowDelegate {
         let releaseGroup = NativeSheetChrome.group([
             NativeSheetChrome.row(
                 title: "Release keyboard and mouse",
-                detail: "Gives macOS the keyboard, so its shortcuts work again, until you click in Omarchy or switch back to it.",
+                detail: "Gives macOS the keyboard, so its shortcuts work again, until you click in OmakaseBSD or switch back to it.",
                 control: releaseButton
             ),
         ])
         configureAddShortcutPopup()
         let shortcutsNote = NativeSheetChrome.footnote(
-            "Shortcuts kept with macOS never reach Omarchy. Keeping Switch Spaces gives up Control–arrow word movement in Omarchy."
+            "Shortcuts kept with macOS never reach OmakaseBSD. Keeping Switch Spaces gives up Control–arrow word movement in OmakaseBSD."
         )
 
         let defaults = button("Use Defaults", action: #selector(useDefaults), identifier: "defaults")
@@ -218,7 +218,7 @@ final class KeyboardRoutingEditor: NSObject, NSWindowDelegate {
             ? "Press the shortcut to keep with macOS. Esc cancels."
             : "Choose one of macOS's shortcuts, or record another."
         let addRow = NativeSheetChrome.row(
-            title: shortcuts.isEmpty ? "Omarchy gets every shortcut" : "Add a shortcut",
+            title: shortcuts.isEmpty ? "OmakaseBSD gets every shortcut" : "Add a shortcut",
             detail: addDetail,
             control: addShortcutPopup
         )
@@ -327,7 +327,7 @@ final class KeyboardRoutingEditor: NSObject, NSWindowDelegate {
     private func configure(_ popup: NSPopUpButton, identifier: String, accessibilityLabel: String) {
         popup.addItem(withTitle: "macOS")
         popup.lastItem?.tag = 0
-        popup.addItem(withTitle: "Omarchy")
+        popup.addItem(withTitle: "OmakaseBSD")
         popup.lastItem?.tag = 1
         popup.identifier = NSUserInterfaceItemIdentifier("keyboard-routing-\(identifier)")
         popup.setAccessibilityLabel(accessibilityLabel)

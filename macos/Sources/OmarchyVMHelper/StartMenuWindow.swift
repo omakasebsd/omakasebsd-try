@@ -75,7 +75,7 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
         if state.isRunning { window.level = .floating }
     }
 
-    /// While Omarchy runs the window floats above Omarchy's, so it drops to
+    /// While OmakaseBSD runs the window floats above OmakaseBSD's, so it drops to
     /// the normal level before Finder or System Settings opens, and floats
     /// again once it is key.
     private func yieldToAnotherApp() {
@@ -257,7 +257,7 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
         state.shutdownInProgress = false
         refresh()
         let alert = NSAlert()
-        alert.messageText = "Omarchy couldn’t shut down"
+        alert.messageText = "OmakaseBSD couldn’t shut down"
         alert.informativeText = message
         alert.beginSheetModal(for: window)
     }
@@ -266,9 +266,9 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
         guard state.isRunning, !controlsBusy, !state.permissionRequestInFlight,
               window.attachedSheet == nil, portForwardingEditor == nil else { return }
         let alert = NSAlert()
-        alert.messageText = action == .restart ? "Restart \(state.productName)?" : "Shut down Omarchy to manage this VM?"
+        alert.messageText = action == .restart ? "Restart \(state.productName)?" : "Shut down OmakaseBSD to manage this VM?"
         alert.informativeText = action == .restart
-            ? "Save your work first. Omarchy will shut down and start again with your saved settings."
+            ? "Save your work first. OmakaseBSD will shut down and start again with your saved settings."
             : "Save your work first. The settings window will stay open so you can manage this VM."
         alert.addButton(withTitle: action == .restart ? "Restart" : "Shut Down")
         alert.addButton(withTitle: "Cancel")
@@ -502,7 +502,7 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
                 // initialize a brand-new VM there.
                 guard storageLocationStatus().isDefault else {
                     throw NSError(
-                        domain: "TryOmarchy.StorageLocation",
+                        domain: "TryOmakaseBSD.StorageLocation",
                         code: 2,
                         userInfo: [
                             NSLocalizedDescriptionKey:
@@ -519,7 +519,7 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
             yieldToAnotherApp()
             guard NSWorkspace.shared.open(storageLocationURL) else {
                 throw NSError(
-                    domain: "TryOmarchy.StorageLocation",
+                    domain: "TryOmakaseBSD.StorageLocation",
                     code: 1,
                     userInfo: [NSLocalizedDescriptionKey: "Finder could not open the data directory."]
                 )
@@ -709,7 +709,7 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
             alert.alertStyle = .informational
             alert.messageText = "Skip the launcher"
             alert.informativeText = """
-                If this setting is on, Omarchy will start automatically with your current settings whenever you open Try Omarchy.
+                If this setting is on, OmakaseBSD will start automatically with your current settings whenever you open Try OmakaseBSD.
 
                 To see the launcher again, hold Option while opening the app.
                 """

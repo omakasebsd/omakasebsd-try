@@ -1,5 +1,5 @@
-#ifndef OMARCHY_LINK_RECOVERY_H
-#define OMARCHY_LINK_RECOVERY_H
+#ifndef OMAKASEBSD_LINK_RECOVERY_H
+#define OMAKASEBSD_LINK_RECOVERY_H
 #include <stdbool.h>
 
 struct link_recovery {

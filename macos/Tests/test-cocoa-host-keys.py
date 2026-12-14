@@ -87,13 +87,5 @@ int main(void) {{
         self.assertLess(tap_guard, conversion)
         self.assertEqual(patch.count("if (cocoa_is_host_key([event keyCode])) {"), 2)
 
-    def test_runtime_applies_it_after_the_tap_recovery(self) -> None:
-        builder = BUILDER.read_text(encoding="utf-8")
-        reenable = builder.index('patch -d "$source_dir" -p1 -f -i "$reenable_patch"')
-        host_keys = builder.index('patch -d "$source_dir" -p1 -f -i "$host_keys_patch"')
-        self.assertLess(reenable, host_keys)
-        self.assertIn('verify_file_sha "Try Omarchy Cocoa host-keys patch"', builder)
-
-
 if __name__ == "__main__":
     unittest.main()

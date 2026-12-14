@@ -183,7 +183,7 @@ final class VMStorageEditor: NSObject, NSWindowDelegate {
         // anything is copied.
         let alert = NSAlert()
         alert.messageText = "Move this VM?"
-        alert.informativeText = "Omarchy copies your VM to \(display(destination)) and verifies it, then moves the original at \(display(source)) to Trash. You can recover it until you empty Trash."
+        alert.informativeText = "OmakaseBSD copies your VM to \(display(destination)) and verifies it, then moves the original at \(display(source)) to Trash. You can recover it until you empty Trash."
         alert.addButton(withTitle: "Move")
         alert.addButton(withTitle: "Cancel")
         confirming = true
@@ -254,7 +254,7 @@ final class VMStorageEditor: NSObject, NSWindowDelegate {
         alert.alertStyle = .warning
         alert.messageText = "Move this VM to Trash?"
         alert.informativeText = isDefault()
-            ? "Its apps, files, and accounts go with it, and the next launch starts a fresh Omarchy. Use Put Back in Trash to restore it."
+            ? "Its apps, files, and accounts go with it, and the next launch starts a fresh OmakaseBSD. Use Put Back in Trash to restore it."
             : "The VM at \(display(source)), with its apps, files, and accounts, moves to Trash. Use Put Back in Trash to restore it."
         let trash = alert.addButton(withTitle: "Move to Trash")
         trash.hasDestructiveAction = true
@@ -286,7 +286,7 @@ final class VMStorageEditor: NSObject, NSWindowDelegate {
             refreshSelection()
             if let error { showStatus(error, error: true); return }
             showStatus(isDefault()
-                ? "VM moved to Trash. The next launch starts a fresh Omarchy."
+                ? "VM moved to Trash. The next launch starts a fresh OmakaseBSD."
                 : "VM moved to Trash from \(display(source)). Choose another VM or an empty folder to continue.")
         }
     }

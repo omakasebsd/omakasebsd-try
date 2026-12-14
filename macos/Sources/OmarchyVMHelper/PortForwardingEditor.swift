@@ -62,7 +62,7 @@ final class PortForwardingEditor: NSObject, NSWindowDelegate, NSTextFieldDelegat
         window.delegate = self
 
         let explanation = NSTextField(
-            wrappingLabelWithString: "Mac → Omarchy mappings expose guest services on Mac localhost. For Omarchy → Mac, connect to \(PortForwardPolicy.guestToHostAddress)."
+            wrappingLabelWithString: "Mac → OmakaseBSD mappings expose guest services on Mac localhost. For OmakaseBSD → Mac, connect to \(PortForwardPolicy.guestToHostAddress)."
         )
         explanation.maximumNumberOfLines = 2
         explanation.identifier = NSUserInterfaceItemIdentifier("port-forward-explanation")
@@ -103,10 +103,10 @@ final class PortForwardingEditor: NSObject, NSWindowDelegate, NSTextFieldDelegat
 
         configureAddButton(addButton, title: "Add Port", symbol: "plus", action: #selector(addPort),
                            identifier: "port-forward-add",
-                           help: "Adds another localhost-to-Omarchy port mapping")
+                           help: "Adds another localhost-to-OmakaseBSD port mapping")
         configureAddButton(addSSHButton, title: "Add SSH", symbol: "terminal", action: #selector(addSSH),
                            identifier: "port-forward-add-ssh",
-                           help: "Adds localhost:2222 to Omarchy:22 over TCP")
+                           help: "Adds localhost:2222 to OmakaseBSD:22 over TCP")
 
         NativeSheetChrome.styleFootnote(validationLabel)
         validationLabel.maximumNumberOfLines = 2
@@ -240,7 +240,7 @@ final class PortForwardingEditor: NSObject, NSWindowDelegate, NSTextFieldDelegat
         let hostField = portField(value: draft.hostPort, index: index, kind: .host)
         let arrow = secondaryLabel("→")
         arrow.alignment = .center
-        let guest = secondaryLabel("Omarchy:")
+        let guest = secondaryLabel("OmakaseBSD:")
         let guestField = portField(value: draft.guestPort, index: index, kind: .guest)
 
         let protocolPicker = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -303,7 +303,7 @@ final class PortForwardingEditor: NSObject, NSWindowDelegate, NSTextFieldDelegat
         field.setAccessibilityLabel(
             kind == .host
                 ? "Mac port for mapping \(index + 1)"
-                : "Omarchy port for mapping \(index + 1)"
+                : "OmakaseBSD port for mapping \(index + 1)"
         )
         field.widthAnchor.constraint(equalToConstant: 72).isActive = true
         return field

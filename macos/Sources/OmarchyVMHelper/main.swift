@@ -5,7 +5,7 @@ import Foundation
 private var terminationSignalSources: [DispatchSourceSignal] = []
 
 private func usage() -> Never {
-    fputs("Usage: omarchy-vm-helper --run-qemu [--ephemeral | --reset-storage | --reset-storage-only] [GUEST_DIR] | --copy-vm SOURCE EMPTY_DESTINATION | --trash-vm SOURCE CONFIRMED_IDENTITY | --host-keyboard-geometry | --host-caps-lock-input | --host-display-pixels | --wait-for-qmp QEMU_PID SOCKET | --sparsify DISK | --bridge-network-link QEMU_PID QMP_SOCKET STATUS_FILE | --bridge-command-super QEMU_PID QMP_SOCKET\n", stderr)
+    fputs("Usage: omakasebsd-vm-helper --run-qemu [--ephemeral | --reset-storage | --reset-storage-only] [GUEST_DIR] | --copy-vm SOURCE EMPTY_DESTINATION | --trash-vm SOURCE CONFIRMED_IDENTITY | --host-keyboard-geometry | --host-caps-lock-input | --host-display-pixels | --wait-for-qmp QEMU_PID SOCKET | --sparsify DISK | --bridge-network-link QEMU_PID QMP_SOCKET STATUS_FILE | --bridge-command-super QEMU_PID QMP_SOCKET\n", stderr)
     exit(64)
 }
 
@@ -18,7 +18,7 @@ private func effectiveArguments() -> [String] {
 }
 
 private func failLaunch(_ error: Error, advice: String? = nil) -> Never {
-    fputs("omarchy-vm-helper: \(error.localizedDescription)\n", stderr)
+    fputs("omakasebsd-vm-helper: \(error.localizedDescription)\n", stderr)
     MainActor.assumeIsolated { LaunchFailureAlert.present(error, advice: advice) }
     exit(1)
 }
@@ -164,7 +164,7 @@ do {
             )
             ApplicationPresentation.installMainMenu(
                 in: application,
-                applicationName: "Try Omarchy",
+                applicationName: "Try OmakaseBSD",
                 actionsTarget: controller
             )
             application.delegate = controller
@@ -190,6 +190,6 @@ do {
 
     usage()
 } catch {
-    fputs("omarchy-vm-helper: \(error.localizedDescription)\n", stderr)
+    fputs("omakasebsd-vm-helper: \(error.localizedDescription)\n", stderr)
     exit(1)
 }

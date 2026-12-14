@@ -35,7 +35,7 @@ struct FactoryDownloadManifest: Equatable {
     static func decode(_ data: Data) -> Self? {
         guard data.count <= 65_536,
               let payload = try? JSONDecoder().decode(Payload.self, from: data),
-              payload.format == 1, payload.kind == "try-omarchy-factory-download",
+              payload.format == 1, payload.kind == "omakasebsd-try-factory-download",
               isDigest(payload.identity), isDigest(payload.image.sha256), payload.image.bytes > 0,
               (1...64).contains(payload.parts.count) else { return nil }
         var offset: Int64 = 0
@@ -148,12 +148,12 @@ enum FactoryImageStore {
         var isDirectory: ObjCBool = false
         if !fileManager.fileExists(atPath: root.path, isDirectory: &isDirectory) {
             guard mayCreateRoot else {
-                throw FactoryDownloadError.storage("the Omarchy data folder is unavailable: \(root.path)")
+                throw FactoryDownloadError.storage("the OmakaseBSD data folder is unavailable: \(root.path)")
             }
             try fileManager.createDirectory(at: root, withIntermediateDirectories: true,
                                             attributes: [.posixPermissions: 0o700])
         } else if !isDirectory.boolValue {
-            throw FactoryDownloadError.storage("the Omarchy data folder is not a folder: \(root.path)")
+            throw FactoryDownloadError.storage("the OmakaseBSD data folder is not a folder: \(root.path)")
         }
         let marker = root.appendingPathComponent(StorageLocationPolicy.rootMarkerName, isDirectory: false)
         let descriptor = Darwin.open(marker.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
@@ -162,13 +162,13 @@ enum FactoryImageStore {
             let written = content.withCString { Darwin.write(descriptor, $0, strlen($0)) }
             Darwin.close(descriptor)
             guard written == content.utf8.count else {
-                throw FactoryDownloadError.storage("could not mark the Omarchy data folder")
+                throw FactoryDownloadError.storage("could not mark the OmakaseBSD data folder")
             }
         } else if errno != EEXIST {
-            throw FactoryDownloadError.storage("could not mark the Omarchy data folder (\(String(cString: strerror(errno))))")
+            throw FactoryDownloadError.storage("could not mark the OmakaseBSD data folder (\(String(cString: strerror(errno))))")
         }
         guard StorageLocationPolicy.hasValidRootMarker(in: root) else {
-            throw FactoryDownloadError.storage("the Omarchy data folder has an invalid marker: \(marker.path)")
+            throw FactoryDownloadError.storage("the OmakaseBSD data folder has an invalid marker: \(marker.path)")
         }
         if !fileManager.fileExists(atPath: directory.path) {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: false,
@@ -222,7 +222,7 @@ struct FactoryDownloadProgress: Equatable {
     var title: String {
         switch phase {
         case .waiting: "Waiting for another download"
-        case .downloading: "Downloading Omarchy"
+        case .downloading: "Downloading OmakaseBSD"
         case .retrying: "Reconnecting"
         case .paused: "Waiting for Wi-Fi or Ethernet"
         case .verifying: "Verifying download"
@@ -252,17 +252,17 @@ enum FactoryDownloadError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unavailable(let statusCode):
-            "The Omarchy image is not available for download (the server answered HTTP \(statusCode)). Check for a newer version of Try Omarchy."
+            "The OmakaseBSD image is not available for download (the server answered HTTP \(statusCode)). Check for a newer version of Try OmakaseBSD."
         case .connection(let detail):
-            "Omarchy could not be downloaded: \(detail) Check your internet connection, then choose Launch Omarchy to continue the download where it stopped."
+            "OmakaseBSD could not be downloaded: \(detail) Check your internet connection, then choose Launch OmakaseBSD to continue the download where it stopped."
         case .damaged:
-            "The downloaded Omarchy image did not match its checksum. Choose Launch Omarchy to download it again."
+            "The downloaded OmakaseBSD image did not match its checksum. Choose Launch OmakaseBSD to download it again."
         case .insufficientSpace(let needed, let available):
-            "There is not enough free space to download and prepare Omarchy: \(StorageLocationPolicy.format(bytes: needed)) needed, \(StorageLocationPolicy.format(bytes: available)) available."
+            "There is not enough free space to download and prepare OmakaseBSD: \(StorageLocationPolicy.format(bytes: needed)) needed, \(StorageLocationPolicy.format(bytes: available)) available."
         case .diskFull(let downloaded):
-            "Your Mac is running out of disk space, so the Omarchy download stopped. The \(StorageLocationPolicy.format(bytes: downloaded)) already downloaded is kept. Free up some space, then choose Launch Omarchy to continue."
+            "Your Mac is running out of disk space, so the OmakaseBSD download stopped. The \(StorageLocationPolicy.format(bytes: downloaded)) already downloaded is kept. Free up some space, then choose Launch OmakaseBSD to continue."
         case .storage(let detail):
-            "Omarchy could not be downloaded: \(detail)."
+            "OmakaseBSD could not be downloaded: \(detail)."
         case .cancelled:
             "The download was cancelled."
         }
@@ -366,7 +366,7 @@ final class FactoryImageDownloader: NSObject, URLSessionDataDelegate, @unchecked
     func run(progress: @escaping (FactoryDownloadProgress) -> Void) throws -> URL {
         reportProgress = progress
         let activity = ProcessInfo.processInfo.beginActivity(
-            options: [.userInitiated, .idleSystemSleepDisabled], reason: "Downloading the Omarchy image")
+            options: [.userInitiated, .idleSystemSleepDisabled], reason: "Downloading the OmakaseBSD image")
         defer { ProcessInfo.processInfo.endActivity(activity) }
 
         let directoryDescriptor = Darwin.open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
@@ -531,7 +531,7 @@ final class FactoryImageDownloader: NSObject, URLSessionDataDelegate, @unchecked
     private func delegateQueue() -> OperationQueue {
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = 1
-        queue.name = "Try Omarchy factory download"
+        queue.name = "Try OmakaseBSD factory download"
         return queue
     }
 
@@ -822,7 +822,7 @@ final class MeteredNetworkMonitor: @unchecked Sendable {
             guard let self else { return }
             self.lock.withLock { self.metered = path.status == .satisfied && (path.isExpensive || path.isConstrained) }
         }
-        monitor.start(queue: DispatchQueue(label: "Try Omarchy network path"))
+        monitor.start(queue: DispatchQueue(label: "Try OmakaseBSD network path"))
     }
 
     deinit { monitor.cancel() }

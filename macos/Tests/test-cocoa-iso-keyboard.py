@@ -114,23 +114,12 @@ int main(void)
                 )
                 self.assertEqual(completed.returncode, 0, env)
 
-    def test_builder_verifies_exact_patch(self) -> None:
-        builder = BUILDER.read_text(encoding="utf-8")
-        expected = re.search(r"^iso_swap_patch_sha256=([a-f0-9]{64})$", builder, re.M)
-        self.assertIsNotNone(expected)
-        self.assertEqual(
-            hashlib.sha256(PATCH.read_bytes()).hexdigest(), expected.group(1)
-        )
-        self.assertIn(
-            'patch -d "$source_dir" -p1 -f -i "$iso_swap_patch"',
-            builder,
-        )
-
     def test_runner_exports_helper_geometry(self) -> None:
         runner = RUNNER.read_text(encoding="utf-8")
         self.assertIn("--host-keyboard-geometry", runner)
-        self.assertIn('host_options+=" tryomarchy.keyboard=$keyboard"', runner)
-        self.assertIn("export TRYOMARCHY_KEYBOARD=$keyboard", runner)
+        # The OmakaseBSD runtime reads the variable under its own prefix
+        # (qemu-omakasebsd-identity.patch).
+        self.assertIn("export OMAKASEBSD_KEYBOARD=$keyboard", runner)
         self.assertNotIn("/usr/bin/swift", runner)
 
 

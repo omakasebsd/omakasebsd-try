@@ -47,7 +47,7 @@ final class ShortcutRecorder {
         endRecording()
     }
 
-    /// A shortcut needs Control, Option or Command, so typing in Omarchy
+    /// A shortcut needs Control, Option or Command, so typing in OmakaseBSD
     /// keeps working, capitals included; Escape alone cancels.
     nonisolated static func classify(keyCode: Int, flags: NSEvent.ModifierFlags) -> Press {
         let modifiers = ShortcutModifiers(flags)

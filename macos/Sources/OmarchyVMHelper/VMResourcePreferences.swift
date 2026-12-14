@@ -140,8 +140,8 @@ struct VMResourcePreferenceStore {
 }
 
 struct VMResourceLaunchConfiguration: Equatable {
-    static let diskEnvironmentKey = "OMARCHY_QEMU_GPU_DISK_GIB"
-    static let cpuEnvironmentKey = "OMARCHY_QEMU_GPU_CPUS"
+    static let diskEnvironmentKey = "OMAKASEBSD_VM_DISK_GIB"
+    static let cpuEnvironmentKey = "OMAKASEBSD_VM_CPUS"
     static let memoryEnvironmentKey = MemoryPolicy.environmentKey
 
     let environment: [String: String]

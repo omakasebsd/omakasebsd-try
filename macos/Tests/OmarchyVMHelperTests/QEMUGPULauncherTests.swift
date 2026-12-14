@@ -47,7 +47,7 @@ struct QEMUGPULaunchRequestTests {
     @Test("canonicalizes a safe guest directory before passing it to the script")
     func validatesGuestDirectory() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omarchy-qemu-request-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("omakasebsd-vm-request-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
 
@@ -58,7 +58,7 @@ struct QEMUGPULaunchRequestTests {
     @Test("rejects a final guest-directory symlink")
     func rejectsGuestSymlink() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omarchy-qemu-request-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("omakasebsd-vm-request-\(UUID().uuidString)", isDirectory: true)
         let guest = root.appendingPathComponent("guest", isDirectory: true)
         let link = root.appendingPathComponent("guest-link", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -168,13 +168,13 @@ struct QEMUStandardErrorDrainTests {
 
     @Test("waits for a complete Ready line and carries its private QMP socket")
     func parsesReadyControlSocket() {
-        let partial = "startup output\n[qemu-gpu] Ready. QMP: /tmp/omarchy-qemu-gpu.A1b2C3/qmp"
+        let partial = "startup output\n[qemu-gpu] Ready. QMP: /tmp/omakasebsd-vm.A1b2C3/qmp"
         #expect(QEMUGPUProcessSupervisor.virtualMachineReadyEvent(in: partial) == nil)
 
         let complete = partial + ".sock\nmore output\n"
         #expect(QEMUGPUProcessSupervisor.virtualMachineReadyEvent(in: complete) ==
             .virtualMachineReady(
-                qmpSocketPath: "/tmp/omarchy-qemu-gpu.A1b2C3/qmp.sock"
+                qmpSocketPath: "/tmp/omakasebsd-vm.A1b2C3/qmp.sock"
             ))
     }
 
@@ -182,23 +182,23 @@ struct QEMUStandardErrorDrainTests {
     func readyMarkerMustStartItsLine() {
         let output = """
             shared folder: /tmp/[qemu-gpu] Ready. QMP: not-a-socket
-            [qemu-gpu] Ready. QMP: /tmp/omarchy-qemu-gpu.Z9y8X7/qmp.sock
+            [qemu-gpu] Ready. QMP: /tmp/omakasebsd-vm.Z9y8X7/qmp.sock
             """ + "\n"
         #expect(QEMUGPUProcessSupervisor.virtualMachineReadyEvent(in: output) ==
             .virtualMachineReady(
-                qmpSocketPath: "/tmp/omarchy-qemu-gpu.Z9y8X7/qmp.sock"
+                qmpSocketPath: "/tmp/omakasebsd-vm.Z9y8X7/qmp.sock"
             ))
 
-        let lookalike = "[qemu-gpu] Ready.bad QMP: /tmp/omarchy-qemu-gpu.Z9y8X7/qmp.sock\n"
+        let lookalike = "[qemu-gpu] Ready.bad QMP: /tmp/omakasebsd-vm.Z9y8X7/qmp.sock\n"
         #expect(QEMUGPUProcessSupervisor.virtualMachineReadyEvent(in: lookalike) == nil)
     }
 
     @Test("does not trust a malformed socket advertised by the launcher")
     func rejectsMalformedReadyControlSocket() {
         for path in [
-            "/tmp/omarchy-qemu-gpu.short/qmp.sock",
-            "/tmp/omarchy-qemu-gpu.A1b2C3/../qmp.sock",
-            "/private/tmp/omarchy-qemu-gpu.A1b2C3/qmp.sock",
+            "/tmp/omakasebsd-vm.short/qmp.sock",
+            "/tmp/omakasebsd-vm.A1b2C3/../qmp.sock",
+            "/private/tmp/omakasebsd-vm.A1b2C3/qmp.sock",
             "/tmp/other.A1b2C3/qmp.sock",
         ] {
             let output = "[qemu-gpu] Ready. QMP: \(path)\n"
@@ -212,8 +212,8 @@ struct QEMUStandardErrorDrainTests {
 struct QEMUGPUStorageSpaceEstimateTests {
     @Test("shows the app data folder while keeping the VM layout versioned")
     func displaysStorageRoot() throws {
-        let configuredRoot = "/private/tmp/try-omarchy-configured/../data"
-        let configuredEnvironment = ["OMARCHY_QEMU_GPU_STATE_ROOT": configuredRoot]
+        let configuredRoot = "/private/tmp/omakasebsd-try-configured/../data"
+        let configuredEnvironment = ["OMAKASEBSD_VM_STATE_ROOT": configuredRoot]
         let standardizedConfiguredRoot = URL(
             fileURLWithPath: configuredRoot,
             isDirectory: true
@@ -231,7 +231,7 @@ struct QEMUGPUStorageSpaceEstimateTests {
         let defaultDirectory = try #require(QEMUGPUStorageSpaceEstimate.dataDirectoryDisplayPath(
             environment: [:]
         ))
-        #expect(defaultDirectory == "~/Library/Application Support/Try Omarchy")
+        #expect(defaultDirectory == "~/Library/Application Support/Try OmakaseBSD")
 
         let defaultDirectoryURL = try #require(QEMUGPUStorageSpaceEstimate.dataDirectoryURL(
             environment: [:]
@@ -244,7 +244,7 @@ struct QEMUGPUStorageSpaceEstimateTests {
             .standardizedFileURL)
 
         for invalidRoot in ["relative/path", "/private/tmp/..", "/tmp", "/bad\npath"] {
-            let invalidEnvironment = ["OMARCHY_QEMU_GPU_STATE_ROOT": invalidRoot]
+            let invalidEnvironment = ["OMAKASEBSD_VM_STATE_ROOT": invalidRoot]
             #expect(QEMUGPUStorageSpaceEstimate.dataDirectoryURL(
                 environment: invalidEnvironment
             ) == nil)
@@ -263,7 +263,7 @@ struct QEMUGPUStorageSpaceEstimateTests {
         let preference = StorageLocationPreference(containerPath: container.path)
 
         // A chosen workspace is the state root itself, exactly as the launcher
-        // script treats OMARCHY_QEMU_GPU_STATE_ROOT — the picked folder is
+        // script treats OMAKASEBSD_VM_STATE_ROOT — the picked folder is
         // used directly, with no folder nested inside it.
         let expected = URL(fileURLWithPath: container.path, isDirectory: true)
             .standardizedFileURL
@@ -279,10 +279,10 @@ struct QEMUGPUStorageSpaceEstimateTests {
 
     @Test("the development override still wins over a stored preference")
     func overrideBeatsPreference() {
-        let configured = "/private/tmp/try-omarchy-override"
+        let configured = "/private/tmp/omakasebsd-try-override"
         let expected = URL(fileURLWithPath: configured, isDirectory: true).standardizedFileURL
         #expect(QEMUGPUStorageSpaceEstimate.storageRootURL(
-            environment: ["OMARCHY_QEMU_GPU_STATE_ROOT": configured],
+            environment: ["OMAKASEBSD_VM_STATE_ROOT": configured],
             preference: StorageLocationPreference(containerPath: "/Volumes/Ignored")
         ) == expected)
     }
@@ -298,10 +298,10 @@ struct QEMUGPUStorageSpaceEstimateTests {
     func countsTheVM() throws {
         let fileManager = FileManager.default
         let root = fileManager.temporaryDirectory.appendingPathComponent(
-            "try-omarchy-space-estimate-\(UUID().uuidString)", isDirectory: true
+            "omakasebsd-try-space-estimate-\(UUID().uuidString)", isDirectory: true
         )
         defer { try? fileManager.removeItem(at: root) }
-        let environment = ["OMARCHY_QEMU_GPU_STATE_ROOT": root.path]
+        let environment = ["OMAKASEBSD_VM_STATE_ROOT": root.path]
         #expect(QEMUGPUStorageSpaceEstimate.reclaimableBytes(environment: environment, fileManager: fileManager) == nil)
 
         let shell = root.appendingPathComponent("shell", isDirectory: true)
@@ -327,7 +327,7 @@ struct QEMUGPUStorageSpaceEstimateTests {
     func factoryMetrics() {
         let identity = String(repeating: "a", count: 64)
         let manifest = """
-            {"format":1,"kind":"upstream-shell-factory","boot":"uefi-limine",
+            {"format":1,"kind":"omakasebsd-factory","boot":"uefi",
              "disk":{"path":"omarchy.img","bytes":21474836480,"sha256":"\(identity)"},
              "compressed":{"path":"omarchy.img.zst","sha256":"\(identity)"}}
             """
@@ -336,7 +336,7 @@ struct QEMUGPUStorageSpaceEstimateTests {
             identity: identity, sourceDiskBytes: 10_737_418_240, workingDiskBytes: 21_474_836_480
         ))
         for broken in [
-            manifest.replacingOccurrences(of: "upstream-shell-factory", with: "other"),
+            manifest.replacingOccurrences(of: "omakasebsd-factory", with: "other"),
             manifest.replacingOccurrences(of: "\"format\":1", with: "\"format\":2"),
             manifest.replacingOccurrences(of: identity, with: "not-a-hash"),
             "[]",
@@ -359,7 +359,7 @@ struct QEMUGPUStorageSpaceEstimateTests {
 @Suite("Bundled QEMU GPU launcher path")
 struct QEMUGPULauncherPathTests {
     @Test("resolves the launcher in the app and a renamed app", arguments: [
-        "Try Omarchy.app", "Omarchy.app", "Try Omarchy 2.app",
+        "Try OmakaseBSD.app", "OmakaseBSD.app", "Try OmakaseBSD 2.app",
     ])
     func resolvesBundledLauncher(bundleName: String) throws {
         let fixture = try makeFixture(bundleName: bundleName)
@@ -370,13 +370,13 @@ struct QEMUGPULauncherPathTests {
 
     @Test("matches the helper when its path and the bundle's differ only by symlinked parents")
     func resolvesThroughSymlinkedParents() throws {
-        let fixture = try makeFixture(bundleName: "Omarchy.app")
+        let fixture = try makeFixture(bundleName: "OmakaseBSD.app")
         defer { try? FileManager.default.removeItem(at: fixture.root) }
         let linkedRoot = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omarchy-qemu-link-\(UUID().uuidString)")
+            .appendingPathComponent("omakasebsd-vm-link-\(UUID().uuidString)")
         try FileManager.default.createSymbolicLink(at: linkedRoot, withDestinationURL: fixture.root)
         defer { try? FileManager.default.removeItem(at: linkedRoot) }
-        let linkedBundle = linkedRoot.appendingPathComponent("Omarchy.app", isDirectory: true)
+        let linkedBundle = linkedRoot.appendingPathComponent("OmakaseBSD.app", isDirectory: true)
 
         #expect(try QEMUGPULauncherPath.resolve(bundleURL: linkedBundle, executableURL: fixture.helper)
             == fixture.launcher)
@@ -387,7 +387,7 @@ struct QEMUGPULauncherPathTests {
     }
 
     @Test("rejects a folder that is not an app", arguments: [
-        "Try Omarchy", "Other.bundle", "debug", "TryOmarchyKit",
+        "Try OmakaseBSD", "Other.bundle", "debug", "TryOmakaseBSDKit",
     ])
     func rejectsOtherFolders(bundleName: String) throws {
         let fixture = try makeFixture(bundleName: bundleName)
@@ -404,7 +404,7 @@ struct QEMUGPULauncherPathTests {
             try? FileManager.default.removeItem(at: fixture.root)
             try? FileManager.default.removeItem(at: other.root)
         }
-        let looseHelper = fixture.bundle.appendingPathComponent("omarchy-vm-helper")
+        let looseHelper = fixture.bundle.appendingPathComponent("omakasebsd-vm-helper")
 
         for executable in [other.helper, looseHelper, nil] {
             #expect(throws: HelperError.self) {
@@ -449,11 +449,11 @@ struct QEMUGPULauncherPathTests {
     }
 
     private func makeFixture(
-        bundleName: String = "Try Omarchy.app",
+        bundleName: String = "Try OmakaseBSD.app",
         createLauncher: Bool = true
     ) throws -> PathFixture {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("omarchy-qemu-path-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("omakasebsd-vm-path-\(UUID().uuidString)", isDirectory: true)
             .resolvingSymlinksInPath()
         let bundle = root.appendingPathComponent(bundleName, isDirectory: true)
         let helper = bundle.appendingPathComponent(QEMUGPULauncherPath.helperPath)
@@ -474,7 +474,7 @@ struct QEMUGPULauncherPathTests {
 
 @Suite("Accessibility launch policy")
 struct AccessibilityLaunchDecisionTests {
-    @Test("an unavailable grant never blocks Omarchy startup")
+    @Test("an unavailable grant never blocks OmakaseBSD startup")
     func unavailableStillLaunches() {
         let decision = AccessibilityLaunchDecision.make(for: .unavailable)
         #expect(decision.allowsLaunch)

@@ -25,7 +25,7 @@ QEMU runs the guest under Apple's Hypervisor framework on a `virt` machine with 
 
 | Device | QEMU | OpenBSD |
 | --- | --- | --- |
-| Display | `bochs-display`, framebuffer sized to the Mac display (full screen) or 1920x1080 (window) | `efifb`, set up by the firmware |
+| Display | `bochs-display`, framebuffer sized to the Mac display (full screen) or 1920x1080 (window) | `simplefb`, set up by the firmware |
 | Keyboard and pointer | `qemu-xhci`, `usb-kbd`, `usb-tablet` | `xhci`, `ukbd`, `ums` |
 | Disk | `virtio-blk-pci`, raw file | `vioblk` |
 | Network | `virtio-net-pci`, user-mode NAT or a bridge | `vio` |

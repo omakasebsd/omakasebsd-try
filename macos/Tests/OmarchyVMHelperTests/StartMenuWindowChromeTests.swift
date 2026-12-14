@@ -16,14 +16,14 @@ struct StartMenuWindowChromeTests {
 
         StartMenuWindowChrome.apply(to: window)
 
-        #expect(window.title == "Try Omarchy")
+        #expect(window.title == "Try OmakaseBSD")
         #expect(window.titleVisibility == .hidden)
         #expect(window.titlebarAppearsTransparent)
         #expect(window.appearance == nil)
         #expect(window.contentMinSize == StartMenuWindowChrome.minimumContentSize)
         #expect(!window.isReleasedWhenClosed)
-        StartMenuWindowChrome.apply(to: window, title: "Omarchy Installer")
-        #expect(window.title == "Omarchy Installer")
+        StartMenuWindowChrome.apply(to: window, title: "OmakaseBSD Installer")
+        #expect(window.title == "OmakaseBSD Installer")
         window.close()
 
         let editor = PortForwardingEditor(mappings: [], save: { _ in nil })

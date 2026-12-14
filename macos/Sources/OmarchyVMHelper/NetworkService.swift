@@ -31,7 +31,7 @@ enum NetworkService {
         guard service.status == .enabled else {
             if service.status == .requiresApproval {
                 SMAppService.openSystemSettingsLoginItems()
-                throw HelperError.io("Approve Try Omarchy’s networking helper in System Settings → General → Login Items & Extensions, then launch again. This approval is needed once, not on every launch.")
+                throw HelperError.io("Approve Try OmakaseBSD’s networking helper in System Settings → General → Login Items & Extensions, then launch again. This approval is needed once, not on every launch.")
             }
             throw HelperError.io(statusText)
         }
@@ -97,11 +97,11 @@ struct NetworkServiceControls {
             case .available:
                 return started() == .available
                     ? ("Networking helper ready", true)
-                    : ("Networking helper ready. Omarchy uses it from the next start.", true)
+                    : ("Networking helper ready. OmakaseBSD uses it from the next start.", true)
             case .unavailable(let reason):
                 return (reason, false)
             case nil:
-                return ("\(productName) sets up the networking helper. Until macOS approves it, Omarchy starts with shared networking.", false)
+                return ("\(productName) sets up the networking helper. Until macOS approves it, OmakaseBSD starts with shared networking.", false)
             }
         }
         return Self(status: { state().status }, isReady: { state().ready }, repair: nil, remove: nil)

@@ -7,19 +7,19 @@ struct FullscreenNativeContractTests {
     func runnerMapping() throws {
         let runner = try source(named: "run-qemu-gpu.sh")
 
-        #expect(runner.contains("case ${OMARCHY_QEMU_GPU_IMMERSIVE:-1} in"))
+        #expect(runner.contains("case ${OMAKASEBSD_VM_IMMERSIVE:-1} in"))
         #expect(runner.contains("  1) full_screen=on immersive=on ;;"))
         #expect(runner.contains("  0) full_screen=off immersive=off ;;"))
-        #expect(runner.contains("OMARCHY_QEMU_GPU_IMMERSIVE must be 0 or 1"))
+        #expect(runner.contains("OMAKASEBSD_VM_IMMERSIVE must be 0 or 1"))
         #expect(runner.contains(
             "full-screen=$full_screen,full-grab=on,immersive=$immersive,swap-opt-cmd=off"
         ))
         #expect(!runner.contains("cocoa_full_grab"))
-        #expect(runner.contains("host_keys=${OMARCHY_QEMU_GPU_HOST_KEYS-131,144,145,160,176,177,178}"))
+        #expect(runner.contains("host_keys=${OMAKASEBSD_VM_HOST_KEYS-131,144,145,160,176,177,178}"))
         #expect(runner.contains("grep -aFq 'host-keys must be keycodes' \"$qemu_bin\""))
         #expect(runner.contains("swap-opt-cmd=off$cocoa_host_keys$cocoa_media_keys$cocoa_release_key\""))
         #expect(runner.contains("grep -aFq 'release-key must be one keycode' \"$qemu_bin\""))
-        #expect(runner.contains("case ${OMARCHY_QEMU_GPU_MEDIA_KEYS:-0} in"))
+        #expect(runner.contains("case ${OMAKASEBSD_VM_MEDIA_KEYS:-0} in"))
         #expect(runner.contains("grep -aFq 'media-keys=on|off' \"$qemu_bin\""))
     }
 

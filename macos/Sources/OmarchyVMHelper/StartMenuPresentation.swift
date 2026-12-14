@@ -66,7 +66,7 @@ enum StartMenuPresentation {
         }
         guard let device = state.device else {
             return StartMenuUSBDevicePresentation(
-                detail: "Optional. Pass one connected Mac USB device to Omarchy. macOS keeps most devices for itself.",
+                detail: "Optional. Pass one connected Mac USB device to OmakaseBSD. macOS keeps most devices for itself.",
                 compactDetailLines: nil,
                 isGranted: false,
                 toggleActionTitle: nil,
@@ -76,28 +76,28 @@ enum StartMenuPresentation {
         let detail: String
         let compactDetailLines: [String]
         if !state.isEnabled {
-            detail = "Mac device: \(device.displayName). In Omarchy: Off."
+            detail = "Mac device: \(device.displayName). In OmakaseBSD: Off."
             compactDetailLines = [
                 "Mac device: \(device.displayName)",
-                "In Omarchy: Off",
+                "In OmakaseBSD: Off",
             ]
         } else if state.hasUnsafeLocation {
-            detail = "Omarchy cannot safely select the USB port for \(device.displayName). Connect it to another port and choose it again. Omarchy will start without it."
+            detail = "OmakaseBSD cannot safely select the USB port for \(device.displayName). Connect it to another port and choose it again. OmakaseBSD will start without it."
             compactDetailLines = [
                 "Cannot safely select this USB port",
                 "Connect to another port and choose again",
             ]
         } else if state.isConnected {
-            detail = "Mac device: \(device.displayName). It appears in Omarchy, but macOS keeps its data."
+            detail = "Mac device: \(device.displayName). It appears in OmakaseBSD, but macOS keeps its data."
             compactDetailLines = [
                 "Mac device: \(device.displayName)",
-                "Appears in Omarchy; macOS keeps its data",
+                "Appears in OmakaseBSD; macOS keeps its data",
             ]
         } else {
-            detail = "\(device.displayName) is not plugged in at the selected USB port. Reconnect it there or choose it again. Omarchy will start without it."
+            detail = "\(device.displayName) is not plugged in at the selected USB port. Reconnect it there or choose it again. OmakaseBSD will start without it."
             compactDetailLines = [
                 "Not connected at the selected USB port",
-                "Omarchy will start without it",
+                "OmakaseBSD will start without it",
             ]
         }
         return StartMenuUSBDevicePresentation(
@@ -114,7 +114,7 @@ enum StartMenuPresentation {
     ) -> StartMenuPortForwardingPresentation {
         if mappings.isEmpty {
             return StartMenuPortForwardingPresentation(
-                detail: "Optional. Reach services running in Omarchy at localhost on this Mac.",
+                detail: "Optional. Reach services running in OmakaseBSD at localhost on this Mac.",
                 compactDetailLines: nil,
                 isGranted: false,
                 grantedStatusLabel: "●  0 Ports"
@@ -123,10 +123,10 @@ enum StartMenuPresentation {
         if mappings.count == 1, let mapping = mappings.first {
             return StartMenuPortForwardingPresentation(
                 detail: "localhost:\(mapping.hostPort) → "
-                    + "Omarchy:\(mapping.guestPort) · \(mapping.protocol.displayName)",
+                    + "OmakaseBSD:\(mapping.guestPort) · \(mapping.protocol.displayName)",
                 compactDetailLines: [
                     "Mac: localhost:\(mapping.hostPort)",
-                    "Omarchy: port \(mapping.guestPort) · \(mapping.protocol.displayName)",
+                    "OmakaseBSD: port \(mapping.guestPort) · \(mapping.protocol.displayName)",
                 ],
                 isGranted: true,
                 grantedStatusLabel: "●  1 Port"
@@ -169,8 +169,8 @@ enum StartMenuPresentation {
 
     static func immersiveDetail(isEnabled: Bool) -> String {
         isEnabled
-            ? "Omarchy opens Full Screen with the Mac menu bar and Dock hidden."
-            : "Omarchy opens in a window with the Mac menu bar and Dock available."
+            ? "OmakaseBSD opens Full Screen with the Mac menu bar and Dock hidden."
+            : "OmakaseBSD opens in a window with the Mac menu bar and Dock available."
     }
 
     static func keyboardRouting(_ preferences: KeyboardRoutingPreferences) -> String {
@@ -187,7 +187,7 @@ enum StartMenuPresentation {
             + (shortcuts == 0 ? [] : ["\(shortcuts) \(shortcuts == 1 ? "shortcut" : "shortcuts")"])
         let omarchy = rows.filter { $0.1 == .omarchy }.map(\.0)
         let staysWithMacOS = "\(macOS.joined(separator: ", ")) \(macOS.count == 1 && shortcuts < 2 ? "stays" : "stay") with macOS"
-        let goesToOmarchy = "\(omarchy.joined(separator: ", ")) \(omarchy.count == 1 ? "goes" : "go") to Omarchy"
+        let goesToOmarchy = "\(omarchy.joined(separator: ", ")) \(omarchy.count == 1 ? "goes" : "go") to OmakaseBSD"
         switch (macOS.isEmpty, omarchy.isEmpty) {
         case (false, true): return staysWithMacOS + "."
         case (true, false): return goesToOmarchy + "."
