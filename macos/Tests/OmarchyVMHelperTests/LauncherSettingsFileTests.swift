@@ -58,14 +58,14 @@ struct LauncherSettingsFileTests {
         let network = VMNetworkPreferences(mode: .bridged, interface: "en0", wifiCompatibility: false, bridgedSSH: true)
         try VMNetworkPreferenceStore(storage: fixture.vmSettings(legacy: false)).save(network)
         FullscreenPreferenceStore(storage: fixture.vmSettings(legacy: false))
-            .save(FullscreenPreferences(isImmersive: false, usesNotch: false))
+            .save(FullscreenPreferences(isImmersive: false))
         try PortForwardingPreferenceStore(storage: fixture.vmSettings(legacy: false)).save([PortForwardPreset.ssh])
         VMResourcePreferenceStore(storage: fixture.vmSettings(legacy: false))
             .save(VMResources(cpuCount: 6, memoryGiB: 8, diskGiB: 96))
 
         let reopened = fixture.vmSettings(legacy: false)
         #expect(VMNetworkPreferenceStore(storage: reopened).load() == network)
-        #expect(FullscreenPreferenceStore(storage: reopened).load() == FullscreenPreferences(isImmersive: false, usesNotch: false))
+        #expect(FullscreenPreferenceStore(storage: reopened).load() == FullscreenPreferences(isImmersive: false))
         #expect(PortForwardingPreferenceStore(storage: reopened).load() == [PortForwardPreset.ssh])
         #expect(VMResourcePreferenceStore(storage: reopened).load() == VMResources(cpuCount: 6, memoryGiB: 8, diskGiB: 96))
 
@@ -114,21 +114,21 @@ struct LauncherSettingsFileTests {
     @Test("an unmarked folder gets no file, so a chosen empty folder stays usable")
     func waitsForTheWorkspace() throws {
         let fixture = try LauncherSettingsFixture()
-        let pending = SharedFolderPreference(path: "/Users/someone/Shared", isEnabled: true)
-        SharedFolderPreferenceStore(storage: fixture.vmSettings()).save(pending)
+        let pending = FullscreenPreferences(isImmersive: false)
+        FullscreenPreferenceStore(storage: fixture.vmSettings()).save(pending)
         #expect(!FileManager.default.fileExists(atPath: fixture.settingsURL.path))
-        #expect(fixture.legacy.data(forKey: SharedFolderPreferenceStore.key) != nil)
-        #expect(SharedFolderPreferenceStore(storage: fixture.vmSettings()).load() == pending)
+        #expect(fixture.legacy.data(forKey: FullscreenPreferenceStore.key) != nil)
+        #expect(FullscreenPreferenceStore(storage: fixture.vmSettings()).load() == pending)
 
-        SharedFolderPreferenceStore(storage: fixture.vmSettings(legacy: false)).save(.disabled)
+        FullscreenPreferenceStore(storage: fixture.vmSettings(legacy: false)).save(.defaults)
         #expect(!FileManager.default.fileExists(atPath: fixture.settingsURL.path))
-        #expect(SharedFolderPreferenceStore(storage: fixture.vmSettings(legacy: false)).load() == .disabled)
+        #expect(FullscreenPreferenceStore(storage: fixture.vmSettings(legacy: false)).load() == .defaults)
 
         try fixture.markWorkspace()
-        #expect(SharedFolderPreferenceStore(storage: fixture.vmSettings(legacy: false)).load() == .disabled)
+        #expect(FullscreenPreferenceStore(storage: fixture.vmSettings(legacy: false)).load() == .defaults)
         fixture.vmSettings().adoptLegacySettings()
-        #expect(SharedFolderPreferenceStore(storage: fixture.vmSettings(legacy: false)).load() == pending)
-        #expect(fixture.legacy.data(forKey: SharedFolderPreferenceStore.key) == nil)
+        #expect(FullscreenPreferenceStore(storage: fixture.vmSettings(legacy: false)).load() == pending)
+        #expect(fixture.legacy.data(forKey: FullscreenPreferenceStore.key) == nil)
     }
 
     @Test("the full app's UserDefaults move into the file once")
@@ -157,20 +157,20 @@ struct LauncherSettingsFileTests {
     func migratesAfterTheRunModeWrote() throws {
         let fixture = try LauncherSettingsFixture()
         try fixture.markWorkspace()
-        let shared = SharedFolderPreference(path: "/Users/someone/Shared", isEnabled: true)
-        SharedFolderPreferenceStore(defaults: fixture.legacy).save(shared)
+        let resources = VMResources(cpuCount: 6, memoryGiB: 8)
+        VMResourcePreferenceStore(defaults: fixture.legacy).save(resources)
         try PortForwardingPreferenceStore(defaults: fixture.legacy).save([PortForwardPreset.ssh])
         FullscreenPreferenceStore(defaults: fixture.legacy).save(.defaults)
 
-        let immersiveOff = FullscreenPreferences(isImmersive: false, usesNotch: true)
+        let immersiveOff = FullscreenPreferences(isImmersive: false)
         FullscreenPreferenceStore(storage: fixture.vmSettings(legacy: false)).save(immersiveOff)
         #expect(FileManager.default.fileExists(atPath: fixture.settingsURL.path))
 
         let fullApp = fixture.vmSettings()
-        #expect(SharedFolderPreferenceStore(storage: fullApp).load() == shared)
+        #expect(VMResourcePreferenceStore(storage: fullApp).load() == resources)
         #expect(PortForwardingPreferenceStore(storage: fullApp).load() == [PortForwardPreset.ssh])
         #expect(FullscreenPreferenceStore(storage: fullApp).load() == immersiveOff)
-        for key in [SharedFolderPreferenceStore.key, PortForwardingPreferenceStore.key, FullscreenPreferenceStore.key] {
+        for key in [VMResourcePreferenceStore.key, PortForwardingPreferenceStore.key, FullscreenPreferenceStore.key] {
             #expect(fixture.legacy.data(forKey: key) == nil, "\(key)")
         }
     }
@@ -223,17 +223,16 @@ struct LauncherSettingsFileTests {
     func runModeWritesThenLegacyChangesThenFullAppMigrates() throws {
         let fixture = try LauncherSettingsFixture()
         try fixture.markWorkspace()
-        let shared = SharedFolderPreference(path: "/Users/someone/Shared", isEnabled: true)
-        SharedFolderPreferenceStore(defaults: fixture.legacy).save(shared)
+        try PortForwardingPreferenceStore(defaults: fixture.legacy).save([PortForwardPreset.ssh])
         FullscreenPreferenceStore(defaults: fixture.legacy).save(.defaults)
         VMResourcePreferenceStore(defaults: fixture.legacy).save(VMResources(cpuCount: 4, memoryGiB: 8))
 
-        let immersiveOff = FullscreenPreferences(isImmersive: false, usesNotch: true)
+        let immersiveOff = FullscreenPreferences(isImmersive: false)
         FullscreenPreferenceStore(storage: fixture.vmSettings(writable: false)).save(immersiveOff)
         let written = try #require(fixture.settingsFile()["settings"] as? [String: Any])
         #expect(Set(written.keys) == [FullscreenPreferenceStore.key])
 
-        FullscreenPreferenceStore(defaults: fixture.legacy).save(FullscreenPreferences(isImmersive: true, usesNotch: false))
+        FullscreenPreferenceStore(defaults: fixture.legacy).save(FullscreenPreferences(isImmersive: true))
         VMResourcePreferenceStore(defaults: fixture.legacy).save(VMResources(cpuCount: 6, memoryGiB: 16))
         let runMode = fixture.vmSettings(writable: false)
         #expect(FullscreenPreferenceStore(storage: runMode).load() == immersiveOff)
@@ -242,8 +241,8 @@ struct LauncherSettingsFileTests {
         let fullApp = fixture.vmSettings()
         #expect(FullscreenPreferenceStore(storage: fullApp).load() == immersiveOff)
         #expect(VMResourcePreferenceStore(storage: fullApp).load() == VMResources(cpuCount: 6, memoryGiB: 16))
-        #expect(SharedFolderPreferenceStore(storage: fullApp).load() == shared)
-        for key in [SharedFolderPreferenceStore.key, FullscreenPreferenceStore.key, VMResourcePreferenceStore.key] {
+        #expect(PortForwardingPreferenceStore(storage: fullApp).load() == [PortForwardPreset.ssh])
+        for key in [PortForwardingPreferenceStore.key, FullscreenPreferenceStore.key, VMResourcePreferenceStore.key] {
             #expect(fixture.legacy.data(forKey: key) == nil, "\(key)")
         }
 
@@ -306,7 +305,7 @@ struct LauncherSettingsFileTests {
 
         try fixture.writeSettingsFile(valid, permissions: 0o644)
         #expect(store().load() == .defaults)
-        store().save(FullscreenPreferences(isImmersive: true, usesNotch: false))
+        store().save(FullscreenPreferences(isImmersive: true))
         #expect(try String(contentsOf: fixture.settingsURL, encoding: .utf8) == valid)
 
         try fixture.writeSettingsFile(valid.replacingOccurrences(of: #""schemaVersion":1,"settings""#,
@@ -323,8 +322,8 @@ struct LauncherSettingsFileTests {
 
         try fixture.writeSettingsFile("not json")
         #expect(store().load() == .defaults)
-        store().save(FullscreenPreferences(isImmersive: false, usesNotch: true))
-        #expect(store().load() == FullscreenPreferences(isImmersive: false, usesNotch: true))
+        store().save(FullscreenPreferences(isImmersive: false))
+        #expect(store().load() == FullscreenPreferences(isImmersive: false))
 
         try FileManager.default.removeItem(at: fixture.settingsURL)
         let elsewhere = fixture.root.appendingPathComponent("elsewhere.json")

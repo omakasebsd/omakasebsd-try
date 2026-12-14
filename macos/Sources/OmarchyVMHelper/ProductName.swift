@@ -1,12 +1,10 @@
 import Foundation
 
-/// The app a person sees running the VM: Try Omarchy, or the app that embeds
-/// its kit. The run mode passes it to the launcher and the bridges, and the
-/// launcher names the Omarchy window, its Dock entry and its menus after it.
+/// The app a person sees running the VM. The launcher names the guest's
+/// window, its Dock entry and its menus after it.
 enum ProductName {
     static let environmentKey = "OMARCHY_PRODUCT_NAME"
-    /// The Omarchy window's Dock icon. The launcher uses the kit's own icon
-    /// when it is absent.
+    /// The guest window's Dock icon.
     static let iconEnvironmentKey = "OMARCHY_PRODUCT_ICON"
     static let defaultName = "Try Omarchy"
 
@@ -20,5 +18,19 @@ enum ProductName {
               name.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) })
         else { return nil }
         return name
+    }
+}
+
+/// The version the launcher shows, from the bundle's Info.plist.
+enum AppVersion {
+    static var label: String { label(info: Bundle.main.infoDictionary ?? [:]) }
+
+    static func label(info: [String: Any]) -> String {
+        let shortVersion = info["CFBundleShortVersionString"] as? String
+        let describe = info["TryOmarchyBuildDescribe"] as? String
+        if let shortVersion, let describe, describe == "v\(shortVersion)" {
+            return "Version \(shortVersion)"
+        }
+        return describe.map { "Development build · \($0)" } ?? "Development build"
     }
 }

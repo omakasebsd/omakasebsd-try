@@ -109,11 +109,6 @@ enum ApplicationPresentation {
                 action: #selector(VMApplicationController.showSettings(_:)),
                 keyEquivalent: ","
             ).target = actionsTarget
-            applicationMenu.addItem(
-                withTitle: "Check for Updates…",
-                action: #selector(VMApplicationController.checkForAppUpdates(_:)),
-                keyEquivalent: ""
-            ).target = actionsTarget
             applicationMenu.addItem(.separator())
         }
         let servicesItem = applicationMenu.addItem(withTitle: "Services", action: nil, keyEquivalent: "")

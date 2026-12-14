@@ -120,9 +120,7 @@ struct ApplicationPresentationTests {
         #expect(quit.keyEquivalent == "q")
         #expect(quit.action == #selector(NSApplication.terminate(_:)))
 
-        let updates = try #require(appMenu.items.first(where: { $0.title == "Check for Updates…" }))
-        #expect(updates.action == #selector(VMApplicationController.checkForAppUpdates(_:)))
-        #expect(updates.target === actionsTarget)
+        #expect(!appMenu.items.contains(where: { $0.title == "Check for Updates…" }))
 
         let settings = try #require(appMenu.items.first(where: { $0.title == "Settings…" }))
         #expect(settings.action == #selector(VMApplicationController.showSettings(_:)))

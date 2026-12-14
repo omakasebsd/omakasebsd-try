@@ -6,12 +6,10 @@ let package = Package(
     platforms: [.macOS("15.0")],
     products: [
         .executable(name: "omarchy-vm-helper", targets: ["OmarchyVMHelper"]),
-        .library(name: "TryOmarchyKitClient", targets: ["TryOmarchyKitClient"]),
     ],
     targets: [
-        .target(name: "TryOmarchyKitClient", swiftSettings: [.swiftLanguageMode(.v6)]),
-        .executableTarget(name: "OmarchyVMHelper", dependencies: ["TryOmarchyKitClient"]),
-        .testTarget(name: "OmarchyVMHelperTests", dependencies: ["OmarchyVMHelper", "TryOmarchyKitClient"]),
+        .executableTarget(name: "OmarchyVMHelper"),
+        .testTarget(name: "OmarchyVMHelperTests", dependencies: ["OmarchyVMHelper"]),
     ],
     swiftLanguageModes: [.v5]
 )

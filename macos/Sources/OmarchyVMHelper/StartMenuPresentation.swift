@@ -12,13 +12,6 @@ struct StartMenuPermissionPresentation: Equatable {
     let action: StartMenuPermissionAction?
 }
 
-struct StartMenuSharedFolderPresentation: Equatable {
-    let detail: String
-    let compactDetailLines: [String]?
-    let isGranted: Bool
-    let toggleActionTitle: String?
-}
-
 struct StartMenuMemoryPresentation: Equatable {
     let detail: String
     /// The MiB value behind each popup entry, in display order.
@@ -54,112 +47,6 @@ enum StartMenuPresentation {
     static func resources(_ resources: VMResources) -> String {
         "\(resources.cpuCount) processor cores · \(resources.memoryGiB) GiB memory"
             + (resources.diskGiB.map { " · \($0) GiB disk" } ?? "")
-    }
-
-    static func microphone(
-        state: MicrophoneAuthorizationState,
-        requestInFlight: Bool
-    ) -> StartMenuPermissionPresentation {
-        switch state {
-        case .authorized:
-            StartMenuPermissionPresentation(
-                detail: "Apps in Omarchy can record from your Mac microphone.",
-                isGranted: true,
-                actionTitle: nil,
-                action: nil
-            )
-        case .notDetermined:
-            StartMenuPermissionPresentation(
-                detail: "Optional. Speaker playback works without microphone access.",
-                isGranted: false,
-                actionTitle: requestInFlight ? "Waiting" : "Allow…",
-                action: .request
-            )
-        case .denied:
-            StartMenuPermissionPresentation(
-                detail: "Recording is off. Speaker playback will still work.",
-                isGranted: false,
-                actionTitle: "Open Settings",
-                action: .openSettings
-            )
-        case .restricted:
-            StartMenuPermissionPresentation(
-                detail: "Recording is unavailable because of this Mac’s policy.",
-                isGranted: false,
-                actionTitle: nil,
-                action: nil
-            )
-        }
-    }
-
-    static func camera(
-        state: CameraAuthorizationState,
-        requestInFlight: Bool
-    ) -> StartMenuPermissionPresentation {
-        switch state {
-        case .authorized:
-            StartMenuPermissionPresentation(
-                detail: "Apps in Omarchy can use your Mac camera while they are recording.",
-                isGranted: true,
-                actionTitle: nil,
-                action: nil
-            )
-        case .notDetermined:
-            StartMenuPermissionPresentation(
-                detail: "Optional. The camera turns on only while an Omarchy app uses it.",
-                isGranted: false,
-                actionTitle: requestInFlight ? "Waiting" : "Allow…",
-                action: .request
-            )
-        case .denied:
-            StartMenuPermissionPresentation(
-                detail: "The Mac camera is off inside Omarchy.",
-                isGranted: false,
-                actionTitle: "Open Settings",
-                action: .openSettings
-            )
-        case .restricted:
-            StartMenuPermissionPresentation(
-                detail: "Camera access is unavailable because of this Mac’s policy.",
-                isGranted: false,
-                actionTitle: nil,
-                action: nil
-            )
-        }
-    }
-
-    static func sharedFolder(
-        state: SharedFolderMenuState
-    ) -> StartMenuSharedFolderPresentation {
-        let detail: String
-        let compactDetailLines: [String]?
-        if let problem = state.problem {
-            detail = problem
-            compactDetailLines = nil
-        } else if let displayPath = state.displayPath, state.isEnabled {
-            let guestPath = "~/\(SharedFolderPolicy.guestLinkName(state.path ?? displayPath))"
-            detail = "Mac folder: \(displayPath). In Omarchy: \(guestPath)."
-            compactDetailLines = [
-                "Mac folder: \(displayPath)",
-                "In Omarchy: \(guestPath)",
-            ]
-        } else if let displayPath = state.displayPath {
-            detail = "Mac folder: \(displayPath). In Omarchy: Off."
-            compactDetailLines = [
-                "Mac folder: \(displayPath)",
-                "In Omarchy: Off",
-            ]
-        } else {
-            detail = "Optional. Pick a Mac folder to use inside Omarchy under the same name."
-            compactDetailLines = nil
-        }
-
-        return StartMenuSharedFolderPresentation(
-            detail: detail,
-            compactDetailLines: compactDetailLines,
-            isGranted: state.isEnabled && state.problem == nil,
-            toggleActionTitle: state.path == nil ? nil : (state.isEnabled ? "Turn Off" : "Turn On")
-        )
     }
 
     static func usbDevice(
@@ -306,17 +193,5 @@ enum StartMenuPresentation {
         case (true, false): return goesToOmarchy + "."
         default: return "\(staysWithMacOS) · \(goesToOmarchy)."
         }
-    }
-
-    static func notchDetail(isEnabled: Bool) -> String {
-        isEnabled
-            ? "Full Screen fills the area beside the notch, with Omarchy’s bar around it."
-            : "Full Screen stays below the notch, like other Mac apps."
-    }
-
-    static func displaysDetail(isEnabled: Bool) -> String {
-        isEnabled
-            ? "Full Screen covers every display, arranged as in System Settings. Displays need separate Spaces."
-            : "Full Screen uses one display."
     }
 }

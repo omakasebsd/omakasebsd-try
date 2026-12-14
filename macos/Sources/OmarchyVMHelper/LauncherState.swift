@@ -4,7 +4,7 @@ import Observation
 enum LauncherPane: String, CaseIterable, Identifiable {
     case home = "Home"
     case permissions = "Permissions"
-    case sharing = "Sharing"
+    case sharing = "Devices"
     case network = "Network"
     case virtualMachine = "Virtual Machine"
     case startup = "Startup"
@@ -15,7 +15,7 @@ enum LauncherPane: String, CaseIterable, Identifiable {
 /// A Mac permission Omarchy works best with. Home asks for the unanswered
 /// ones, and the first launch offers them once more.
 enum LauncherPermission: String, CaseIterable, Identifiable {
-    case accessibility, microphone, camera
+    case accessibility
 
     var id: Self { self }
 }
@@ -24,7 +24,7 @@ enum LauncherPermission: String, CaseIterable, Identifiable {
 /// badges the pane that fixes each one.
 struct LauncherAttentionItem: Identifiable, Equatable {
     enum Kind: String {
-        case storage, network, usb, sharedFolder
+        case storage, network, usb
     }
 
     let kind: Kind
@@ -37,7 +37,7 @@ struct LauncherAttentionItem: Identifiable, Equatable {
         switch kind {
         case .storage: .virtualMachine
         case .network: .network
-        case .usb, .sharedFolder: .sharing
+        case .usb: .sharing
         }
     }
 }
@@ -70,18 +70,12 @@ final class LauncherState {
     var storageMoveInProgress = false
     var storageEditorOpen = false
     var automaticStartupConfirmationInProgress = false
-    var microphoneRequestInFlight = false
-    var cameraRequestInFlight = false
     var canResetStorage = true
 
     // MARK: Settings
 
     var accessibility = StartMenuPermissionPresentation(detail: "", isGranted: false, actionTitle: nil, action: nil)
-    var microphone = StartMenuPermissionPresentation(detail: "", isGranted: false, actionTitle: nil, action: nil)
-    var camera = StartMenuPermissionPresentation(detail: "", isGranted: false, actionTitle: nil, action: nil)
 
-    var sharedFolder = StartMenuPresentation.sharedFolder(state: .disabled)
-    var sharedFolderState = SharedFolderMenuState.disabled
     var usbDevice = StartMenuPresentation.usbDevice(state: .disabled)
     var usbDeviceState = USBDeviceMenuState.disabled
 
@@ -94,33 +88,22 @@ final class LauncherState {
     var resourcesSummary = ""
     var resourcesAreDefault = true
     var storage: LauncherStorageSummary?
-    var guest = ShellGuestPresentation.make(record: nil, bundledPackage: nil)
-    var guestReported = false
 
     var permissionPromptPresented = false
-    var whatsNewPresented = false
     var firstBootCompleted = false
 
     var immersive = true
-    /// Only a MacBook with a camera notch has the strip to use.
-    var notchAvailable = false
-    var usesNotch = true
     var keyboardRouting = StartMenuPresentation.keyboardRouting(.defaults)
     var keyboardRoutingIsDefault = true
-    var usesAllDisplays = false
     var startAutomatically = false
 
     var productName = ProductName.defaultName
-    /// Another app runs the VM and owns starting, stopping and updates, so
-    /// only the settings remain.
-    var runsInAnotherApp = false
 
     var appVersionLabel = ""
-    var appReleaseActionTitle = "Check for Updates…"
 
     // MARK: Derived rules
 
-    var permissionRequestInFlight: Bool { microphoneRequestInFlight || cameraRequestInFlight }
+    var permissionRequestInFlight: Bool { false }
 
     /// Work that must finish before settings can change or the VM can start.
     var controlsBusy: Bool {
@@ -170,8 +153,6 @@ final class LauncherState {
     var pendingPermissions: [LauncherPermission] {
         var permissions: [LauncherPermission] = []
         if !accessibility.isGranted { permissions.append(.accessibility) }
-        if microphone.action == .request { permissions.append(.microphone) }
-        if camera.action == .request { permissions.append(.camera) }
         return permissions
     }
 
@@ -188,9 +169,6 @@ final class LauncherState {
         }
         if let networkWarning {
             items.append(LauncherAttentionItem(kind: .network, title: "Networking", detail: networkWarning))
-        }
-        if let problem = sharedFolderState.problem {
-            items.append(LauncherAttentionItem(kind: .sharedFolder, title: "Shared folder", detail: problem))
         }
         if usbDeviceState.device != nil, usbDeviceState.isEnabled,
            !usbDeviceState.isConnected || usbDeviceState.hasUnsafeLocation {

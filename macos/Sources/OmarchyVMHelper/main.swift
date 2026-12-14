@@ -1,18 +1,12 @@
 import AppKit
 import Darwin
 import Foundation
-import TryOmarchyKitClient
 
 private var terminationSignalSources: [DispatchSourceSignal] = []
 
 private func usage() -> Never {
-    fputs("Usage: omarchy-vm-helper --run-qemu [--ephemeral | --reset-storage | --reset-storage-only] [GUEST_DIR] | --run-vm | --copy-vm SOURCE EMPTY_DESTINATION | --trash-vm SOURCE CONFIRMED_IDENTITY | --host-keyboard-geometry | --host-caps-lock-input | --host-display-cutouts | --host-display-layout | --host-display-panel | --host-display-pixels | --host-timezone | --host-audio-frequency output|input [SDL_NAME] | --wait-for-qmp QEMU_PID SOCKET | --sparsify DISK | --bridge-guest-status QEMU_PID SOCKET STATUS_FILE | --bridge-stay-awake QEMU_PID SOCKET | --bridge-command-super QEMU_PID QMP_SOCKET | --bridge-native-audio QEMU_PID SOCKET ROUTE_DIRECTORY | --bridge-native-authentication QEMU_PID SOCKET | --bridge-native-camera QEMU_PID SOCKET | --bridge-native-battery QEMU_PID SOCKET | --bridge-native-clipboard QEMU_PID SOCKET | --bridge-native-timezone QEMU_PID SOCKET | --list-fido-devices | --bridge-native-fido QEMU_PID SOCKET DEVICE_ID\n", stderr)
+    fputs("Usage: omarchy-vm-helper --run-qemu [--ephemeral | --reset-storage | --reset-storage-only] [GUEST_DIR] | --copy-vm SOURCE EMPTY_DESTINATION | --trash-vm SOURCE CONFIRMED_IDENTITY | --host-keyboard-geometry | --host-caps-lock-input | --host-display-pixels | --wait-for-qmp QEMU_PID SOCKET | --sparsify DISK | --bridge-network-link QEMU_PID QMP_SOCKET STATUS_FILE | --bridge-command-super QEMU_PID QMP_SOCKET\n", stderr)
     exit(64)
-}
-
-/// The launcher's Camera notch setting, as run-qemu-gpu.sh hands it to QEMU.
-private func hostNotchEnabled() -> Bool {
-    ProcessInfo.processInfo.environment["TRYOMARCHY_NOTCH"] != "0"
 }
 
 private func effectiveArguments() -> [String] {
@@ -31,21 +25,6 @@ private func failLaunch(_ error: Error, advice: String? = nil) -> Never {
 
 let arguments = effectiveArguments()
 do {
-    if arguments.first == "--host-timezone" {
-        guard arguments.count == 1 else { usage() }
-        let zone = HostTimeZone.current()
-        guard HostTimeZone.isValid(zone) else { throw HelperError.io("unsupported Mac time zone") }
-        print(zone)
-        exit(0)
-    }
-    if arguments.first == "--bridge-native-timezone" {
-        guard arguments.count == 3, let pid = Int32(arguments[1]), pid > 1 else { usage() }
-        // Default SIGTERM/SIGINT termination closes the socket and unblocks
-        // the guest. This bridge owns no state or resources requiring cleanup.
-        let bridge = try NativeTimeZoneBridge(targetPID: pid, socketPath: arguments[2])
-        try bridge.run()
-        exit(0)
-    }
     if arguments.first == "--copy-vm" {
         guard arguments.count == 3 else { usage() }
         var previousPhase: VMTransferProgress.Phase?
@@ -108,160 +87,6 @@ do {
         print(punched)
         exit(0)
     }
-    if arguments.first == "--bridge-guest-status" {
-        guard arguments.count == 4, let pid = Int32(arguments[1]), pid > 1 else { usage() }
-        try ShellGuestStatusBridge.run(targetPID: pid, socketPath: arguments[2], statusPath: arguments[3])
-        exit(0)
-    }
-    if arguments.first == "--bridge-stay-awake" {
-        guard arguments.count == 3, let pid = Int32(arguments[1]), pid > 1 else { usage() }
-        try StayAwakeBridge.run(targetPID: pid, socketPath: arguments[2])
-        exit(0)
-    }
-
-    if arguments.first == "--bridge-native-audio" {
-        guard arguments.count == 4,
-              let processIdentifier = Int32(arguments[1]),
-              processIdentifier > 1 else { usage() }
-        let bridge = try NativeAudioBridge(
-            targetPID: processIdentifier,
-            socketPath: arguments[2],
-            routeDirectoryPath: arguments[3]
-        )
-        for signalNumber in [SIGINT, SIGTERM] {
-            Darwin.signal(signalNumber, SIG_IGN)
-            // `run()` blocks while reading the virtio channel, so signal
-            // delivery must not depend on the main queue being serviced.
-            let source = DispatchSource.makeSignalSource(
-                signal: signalNumber,
-                queue: .global(qos: .userInitiated)
-            )
-            source.setEventHandler { bridge.stop() }
-            source.resume()
-            terminationSignalSources.append(source)
-        }
-        fputs("[audio-bridge] Host audio devices are available inside Omarchy.\n", stderr)
-        try bridge.run()
-        exit(0)
-    }
-
-    if arguments.first == "--bridge-native-clipboard" {
-        guard arguments.count == 3,
-              let processIdentifier = Int32(arguments[1]),
-              processIdentifier > 1 else { usage() }
-        let bridge = try NativeClipboardBridge(
-            targetPID: processIdentifier,
-            socketPath: arguments[2]
-        )
-        for signalNumber in [SIGINT, SIGTERM] {
-            Darwin.signal(signalNumber, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(
-                signal: signalNumber,
-                queue: .global(qos: .userInitiated)
-            )
-            source.setEventHandler { bridge.stop() }
-            source.resume()
-            terminationSignalSources.append(source)
-        }
-        fputs("[clipboard-bridge] The Mac clipboard is shared with Omarchy.\n", stderr)
-        try bridge.run()
-        exit(0)
-    }
-
-    if arguments.first == "--bridge-native-authentication" {
-        guard arguments.count == 3,
-              let processIdentifier = Int32(arguments[1]),
-              processIdentifier > 1 else { usage() }
-        let bridge = try NativeAuthenticationBridge(
-            targetPID: processIdentifier,
-            socketPath: arguments[2]
-        )
-        for signalNumber in [SIGINT, SIGTERM] {
-            Darwin.signal(signalNumber, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(
-                signal: signalNumber,
-                queue: .global(qos: .userInitiated)
-            )
-            source.setEventHandler { bridge.stop() }
-            source.resume()
-            terminationSignalSources.append(source)
-        }
-        fputs("[authentication-bridge] Signed Touch ID sudo authentication is available inside Omarchy.\n", stderr)
-        try bridge.run()
-        exit(0)
-    }
-
-    if arguments.first == "--list-fido-devices" {
-        guard arguments.count == 1 else { usage() }
-        let devices: [[String: Any]] = HostFIDODevices.connected().map {
-            ["id": $0.selector, "name": $0.name, "supported": $0.isSupported]
-        }
-        let data = try JSONSerialization.data(withJSONObject: devices, options: [.sortedKeys])
-        print(String(decoding: data, as: UTF8.self))
-        exit(0)
-    }
-
-    if arguments.first == "--bridge-native-fido" {
-        guard arguments.count == 4, let pid = Int32(arguments[1]), pid > 1,
-              let id = FIDODevicePolicy.registryID(arguments[3]) else { usage() }
-        let bridge = try NativeFIDOBridge(targetPID: pid, socketPath: arguments[2], registryID: id)
-        for signalNumber in [SIGINT, SIGTERM] {
-            Darwin.signal(signalNumber, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .global(qos: .userInitiated))
-            source.setEventHandler { bridge.stop() }
-            source.resume()
-            terminationSignalSources.append(source)
-        }
-        try bridge.run()
-        exit(0)
-    }
-
-    if arguments.first == "--bridge-native-camera" {
-        guard arguments.count == 3,
-              let processIdentifier = Int32(arguments[1]),
-              processIdentifier > 1 else { usage() }
-        let bridge = try NativeCameraBridge(
-            targetPID: processIdentifier,
-            socketPath: arguments[2]
-        )
-        for signalNumber in [SIGINT, SIGTERM] {
-            Darwin.signal(signalNumber, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(
-                signal: signalNumber,
-                queue: .global(qos: .userInitiated)
-            )
-            source.setEventHandler { bridge.stop() }
-            source.resume()
-            terminationSignalSources.append(source)
-        }
-        fputs("[camera-bridge] The Mac camera is available to Omarchy on demand.\n", stderr)
-        try bridge.run()
-        exit(0)
-    }
-
-    if arguments.first == "--bridge-native-battery" {
-        guard arguments.count == 3,
-              let processIdentifier = Int32(arguments[1]),
-              processIdentifier > 1 else { usage() }
-        let bridge = try NativeBatteryBridge(
-            targetPID: processIdentifier,
-            socketPath: arguments[2]
-        )
-        for signalNumber in [SIGINT, SIGTERM] {
-            Darwin.signal(signalNumber, SIG_IGN)
-            let source = DispatchSource.makeSignalSource(
-                signal: signalNumber,
-                queue: .global(qos: .userInitiated)
-            )
-            source.setEventHandler { bridge.stop() }
-            source.resume()
-            terminationSignalSources.append(source)
-        }
-        fputs("[battery-bridge] The Mac battery is mirrored inside Omarchy.\n", stderr)
-        try bridge.run()
-        exit(0)
-    }
-
     if arguments.first == "--bridge-command-super" {
         guard arguments.count == 3,
               let processIdentifier = Int32(arguments[1]),
@@ -287,44 +112,15 @@ do {
         exit(0)
     }
 
-    if arguments.first == "--host-audio-frequency" {
-        guard (2...3).contains(arguments.count),
-              let direction = HostAudioDirection(rawValue: arguments[1]) else { usage() }
-        let selectedName = arguments.count == 3 ? arguments[2] : nil
-        guard let rate = CoreAudioHostAudioDeviceProvider().nominalSampleRate(
-            direction: direction, selectedSDLName: selectedName
-        ) else { exit(1) }
-        print(rate)
-        exit(0)
-    }
-
-    if arguments.first == "--host-display-cutouts" {
-        guard arguments.count == 1 else { usage() }
-        print(MainActor.assumeIsolated { HostDisplayCutouts.detect() })
-        exit(0)
-    }
-
     if arguments.first == "--host-caps-lock-input" {
         guard arguments.count == 1 else { usage() }
         print(HostCapsLockInput.detect())
         exit(0)
     }
 
-    if arguments.first == "--host-display-layout" {
-        guard arguments.count == 1 else { usage() }
-        print(MainActor.assumeIsolated { HostDisplayLayout.detect(notch: hostNotchEnabled()) })
-        exit(0)
-    }
-
-    if arguments.first == "--host-display-panel" {
-        guard arguments.count == 1 else { usage() }
-        print(MainActor.assumeIsolated { HostDisplayLayout.detectPanel() })
-        exit(0)
-    }
-
     if arguments.first == "--host-display-pixels" {
         guard arguments.count == 1 else { usage() }
-        print(MainActor.assumeIsolated { HostDisplayLayout.detectPixels(notch: hostNotchEnabled()) })
+        print(MainActor.assumeIsolated { HostDisplayLayout.detectPixels() })
         exit(0)
     }
 
@@ -337,49 +133,6 @@ do {
             fputs("unknown host Mac keyboard geometry\n", stderr)
             exit(1)
         }
-    }
-
-    if arguments.first == "--run-vm" {
-        guard arguments.count == 1 else { usage() }
-        Darwin.signal(SIGPIPE, SIG_IGN)
-        let configuration: VMRunConfiguration
-        let launcher: URL
-        do {
-            configuration = try VMRunInput.readConfiguration()
-        } catch {
-            VMRunOutput.fail(VMRunError(code: .invalidConfiguration, message: "The run mode configuration is invalid."),
-                             status: 64)
-        }
-        do {
-            launcher = try QEMUGPULauncherPath.resolve()
-        } catch {
-            VMRunOutput.fail(VMRunError(code: .launchFailed, message: error.localizedDescription), status: 1)
-        }
-        MainActor.assumeIsolated {
-            let application = NSApplication.shared
-            application.setActivationPolicy(.prohibited)
-            let controller = VMRunModeController(configuration: configuration, launcherURL: launcher)
-            application.delegate = controller
-            for signalNumber in [SIGHUP, SIGINT, SIGTERM] {
-                Darwin.signal(signalNumber, SIG_IGN)
-                let source = DispatchSource.makeSignalSource(signal: signalNumber, queue: .main)
-                source.setEventHandler {
-                    let signals = source.data
-                    MainActor.assumeIsolated {
-                        for _ in 0..<max(1, signals) { controller.handleTerminationSignal() }
-                    }
-                }
-                source.resume()
-                terminationSignalSources.append(source)
-            }
-            VMRunInput.follow {
-                DispatchQueue.main.async {
-                    MainActor.assumeIsolated { controller.requestShutdown() }
-                }
-            }
-            application.run()
-        }
-        exit(0)
     }
 
     if arguments.first == "--run-qemu" {

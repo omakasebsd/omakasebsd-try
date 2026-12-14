@@ -83,7 +83,7 @@ struct StartMenuLauncherTests {
                 #expect(launchCount == 0)
                 #expect(alert.messageText == "Skip the launcher")
                 #expect(alert.informativeText.contains("hold Option while opening the app"))
-                #expect(alert.informativeText.contains("Setup → Try Omarchy Settings"))
+                #expect(alert.informativeText.contains("hold Option"))
                 #expect(alert.buttons.map(\.title) == ["OK", "Cancel"])
                 return confirmed ? .alertFirstButtonReturn : .alertSecondButtonReturn
             },
@@ -185,25 +185,6 @@ struct StartMenuLauncherTests {
         #expect(menu.window.level == .floating)
     }
 
-    @Test("the camera notch setting shows only on a Mac with a notch and saves its choice")
-    func cameraNotchSetting() {
-        _ = NSApplication.shared
-        let plain = makeMenu()
-        defer { plain.dismiss() }
-        plain.prepareForPresentation(visibleFrame: nil)
-        #expect(!plain.state.notchAvailable)
-
-        var usesNotch = true
-        let notched = makeMenu(notchAvailable: { true }, usesNotch: { usesNotch }, setUsesNotch: { usesNotch = $0 })
-        defer { notched.dismiss() }
-        notched.prepareForPresentation(visibleFrame: nil)
-        #expect(notched.state.notchAvailable)
-        #expect(notched.state.usesNotch)
-        notched.actions.setUsesNotch(false)
-        #expect(!usesNotch)
-        #expect(!notched.state.usesNotch)
-    }
-
     @Test("the keyboard setting shows the routing and Configure saves a new choice")
     func keyboardRoutingSetting() throws {
         _ = NSApplication.shared
@@ -230,19 +211,6 @@ struct StartMenuLauncherTests {
         #expect(menu.keyboardRoutingEditor == nil)
         #expect(!menu.state.keyboardRoutingIsDefault)
         #expect(menu.state.keyboardRouting == StartMenuPresentation.keyboardRouting(stored))
-    }
-
-    @Test("the all displays setting is off by default and saves its choice")
-    func allDisplaysSetting() {
-        _ = NSApplication.shared
-        var usesAllDisplays = false
-        let menu = makeMenu(usesAllDisplays: { usesAllDisplays }, setUsesAllDisplays: { usesAllDisplays = $0 })
-        defer { menu.dismiss() }
-        menu.prepareForPresentation(visibleFrame: nil)
-        #expect(!menu.state.usesAllDisplays)
-        menu.actions.setUsesAllDisplays(true)
-        #expect(usesAllDisplays)
-        #expect(menu.state.usesAllDisplays)
     }
 
     @Test("returning to the launcher keeps its view and skips storage probes")
@@ -281,17 +249,14 @@ struct StartMenuLauncherTests {
         var promptShown = false
         let menu = makeMenu(
             accessibilityStatus: { false },
-            microphoneStatus: { .notDetermined },
-            cameraStatus: { .denied },
             permissionPromptShown: { promptShown },
             setPermissionPromptShown: { promptShown = true },
             launch: { launchCount += 1 }
         )
         defer { menu.dismiss() }
         menu.prepareForPresentation(visibleFrame: nil)
-        // A denied camera was answered, so only the open questions remain.
-        #expect(menu.state.pendingPermissions == [.accessibility, .microphone])
-        #expect(menu.state.attentionCount(for: .permissions) == 2)
+        #expect(menu.state.pendingPermissions == [.accessibility])
+        #expect(menu.state.attentionCount(for: .permissions) == 1)
 
         menu.actions.launchOrDone()
         #expect(menu.state.permissionPromptPresented)
@@ -303,7 +268,7 @@ struct StartMenuLauncherTests {
         menu.actions.launchOrDone()
         #expect(!menu.state.permissionPromptPresented)
         #expect(launchCount == 1)
-        #expect(menu.state.getStartedPermissions == [.accessibility, .microphone])
+        #expect(menu.state.getStartedPermissions == [.accessibility])
 
         // After the first boot, Home stops walking through permissions and
         // only missing Accessibility keeps the Permissions badge.
@@ -317,7 +282,7 @@ struct StartMenuLauncherTests {
         _ = NSApplication.shared
         var launchCount = 0
         let menu = makeMenu(
-            microphoneStatus: { .notDetermined },
+            accessibilityStatus: { false },
             permissionPromptShown: { false },
             launch: { launchCount += 1 }
         )
@@ -328,64 +293,6 @@ struct StartMenuLauncherTests {
         menu.actions.launchAnyway()
         #expect(!menu.state.permissionPromptPresented)
         #expect(launchCount == 1)
-    }
-
-    @Test("permission completion updates in place and never resurrects a hidden launcher",
-          arguments: [false, true], [false, true])
-    func permissionCompletion(camera: Bool, allowed: Bool) async throws {
-        _ = NSApplication.shared
-        var storageReads = 0
-        var finished = false
-        var completion: ((Bool) -> Void)?
-        let status: () -> MicrophoneAuthorizationState = {
-            finished ? (allowed ? .authorized : .denied) : .notDetermined
-        }
-        let menu = makeMenu(
-            storageState: { storageReads += 1; return .defaultLocation },
-            microphoneStatus: status,
-            cameraStatus: {
-                switch status() {
-                case .authorized: .authorized
-                case .denied: .denied
-                default: .notDetermined
-                }
-            },
-            requestPermission: { completion = $0 }
-        )
-        defer { menu.dismiss() }
-        menu.prepareForPresentation(visibleFrame: nil)
-        let host = try #require(menu.window.contentViewController)
-        let frame = menu.window.frame
-        let initialReads = storageReads
-
-        if camera { menu.actions.cameraAction() } else { menu.actions.microphoneAction() }
-        let finish = try #require(completion)
-        #expect(menu.state.permissionRequestInFlight)
-        #expect(!menu.state.launchEnabled)
-        #expect(!menu.state.settingsEnabled)
-        let presentation = camera ? menu.state.camera : menu.state.microphone
-        #expect(presentation.actionTitle == "Waiting")
-        menu.applicationDidBecomeActive()
-        #expect(storageReads == initialReads)
-        menu.prepareForPresentation(visibleFrame: nil)
-        #expect(!menu.state.launchEnabled)
-        let readsAfterPresentation = storageReads
-
-        menu.dismiss()
-        finished = true
-        finish(allowed)
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
-
-        #expect(!menu.window.isVisible)
-        #expect(menu.window.frame == frame)
-        #expect(menu.window.contentViewController === host)
-        #expect(storageReads == readsAfterPresentation)
-        #expect(menu.state.launchEnabled)
-        let result = camera ? menu.state.camera : menu.state.microphone
-        #expect(result.isGranted == allowed)
-        #expect(result.actionTitle == (allowed ? nil : "Open Settings"))
     }
 
     @Test("the USB device names the chosen device and asks for attention when unplugged")
@@ -557,20 +464,12 @@ struct StartMenuLauncherTests {
         canResetStorage: Bool = true,
         storageLocation: (() -> String?)? = nil,
         accessibilityStatus: @escaping () -> Bool = { true },
-        microphoneStatus: @escaping () -> MicrophoneAuthorizationState = { .authorized },
-        cameraStatus: @escaping () -> CameraAuthorizationState = { .authorized },
-        requestPermission: ((@escaping (Bool) -> Void) -> Void)? = nil,
         usbState: @escaping () -> USBDeviceMenuState = { .disabled },
         resetSettings: @escaping () -> Void = {},
         networkPreferences: @escaping () -> VMNetworkPreferences = { VMNetworkPreferences() },
         networkService: NetworkServiceControls = .thisApp,
-        notchAvailable: @escaping () -> Bool = { false },
-        usesNotch: @escaping () -> Bool = { true },
-        setUsesNotch: @escaping (Bool) -> Void = { _ in },
         keyboardRouting: @escaping () -> KeyboardRoutingPreferences = { .defaults },
         saveKeyboardRouting: @escaping (KeyboardRoutingPreferences) -> Void = { _ in },
-        usesAllDisplays: @escaping () -> Bool = { false },
-        setUsesAllDisplays: @escaping (Bool) -> Void = { _ in },
         startAutomatically: @escaping () -> Bool = { false },
         setStartAutomatically: @escaping (Bool) -> String? = { _ in nil },
         presentStartupSaveError: @escaping (NSAlert, NSWindow) -> Void = { _, _ in },
@@ -580,16 +479,9 @@ struct StartMenuLauncherTests {
         setPermissionPromptShown: @escaping () -> Void = {},
         launch: @escaping () -> Void = {}
     ) -> StartMenuWindow {
-        let request: (@escaping (Bool) -> Void) -> Void = { completion in
-            if let requestPermission { requestPermission(completion) } else { completion(true) }
-        }
-        return StartMenuWindow(
+        StartMenuWindow(
             accessibilityStatus: accessibilityStatus,
-            microphoneStatus: microphoneStatus,
-            cameraStatus: cameraStatus,
             requestAccessibility: {},
-            requestMicrophone: request,
-            requestCamera: request,
             canResetStorage: canResetStorage,
             storageLocation: storageLocation ?? { storageState().displayPath ?? "~/Library/Application Support/Try Omarchy" },
             storageLocationURL: { storageState().containerPath.map { URL(fileURLWithPath: $0) } },
@@ -598,9 +490,6 @@ struct StartMenuLauncherTests {
             chooseStorageLocation: { _ in nil },
             useDefaultStorageLocation: {},
             resetSettings: resetSettings,
-            sharedFolderStatus: { .disabled },
-            chooseSharedFolder: { _ in nil },
-            setSharedFolderEnabled: { _ in },
             usbDeviceStatus: usbState,
             connectedUSBDevices: { [] },
             saveUSBDevice: { _ in },
@@ -609,13 +498,8 @@ struct StartMenuLauncherTests {
             networkService: networkService,
             immersiveMode: { true },
             setImmersiveMode: { _ in },
-            notchAvailable: notchAvailable,
-            usesNotch: usesNotch,
-            setUsesNotch: setUsesNotch,
             keyboardRouting: keyboardRouting,
             saveKeyboardRouting: saveKeyboardRouting,
-            usesAllDisplays: usesAllDisplays,
-            setUsesAllDisplays: setUsesAllDisplays,
             startAutomatically: startAutomatically,
             setStartAutomatically: setStartAutomatically,
             presentStartupSaveError: presentStartupSaveError,

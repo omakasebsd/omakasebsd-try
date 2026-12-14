@@ -1,7 +1,5 @@
-import AVFoundation
 import Darwin
 import Foundation
-import TryOmarchyKitClient
 
 enum QEMUGPUStorageOption: String, Equatable {
     case ephemeral = "--ephemeral"
@@ -31,12 +29,7 @@ enum QEMUGPURuntimeEnvironment {
     static func sanitizedForReset(_ base: [String: String]) -> [String: String] {
         var environment = sanitizedForLaunch(base)
         for key in [
-            AudioLaunchConfiguration.inheritedSDLDeviceNameKey,
-            AudioLaunchConfiguration.outputDeviceNameKey,
-            AudioLaunchConfiguration.inputDeviceNameKey,
-            SharedFolderPolicy.environmentKey,
             USBPassthroughPolicy.environmentKey,
-            FIDODevicePolicy.environmentKey,
             PortForwardPolicy.environmentKey,
             VMResourceLaunchConfiguration.cpuEnvironmentKey,
             VMResourceLaunchConfiguration.memoryEnvironmentKey,
@@ -310,24 +303,24 @@ struct QEMUGPULaunchRequest: Equatable {
 
 }
 
-/// The launch script inside the app or kit that holds the running helper.
+/// The launch script inside the app that holds the running helper.
 /// The app's folder can have any name, so a renamed copy still starts.
 enum QEMUGPULauncherPath {
-    static let kitName = TryOmarchyKit.bundleName
+    static let helperPath = "Contents/MacOS/omarchy-vm-helper"
     static let launcherName = "run-qemu-gpu.sh"
 
     static func resolve(bundleURL: URL = Bundle.main.bundleURL,
                         executableURL: URL? = Bundle.main.executableURL) throws -> URL {
         let standardizedBundle = bundleURL.standardizedFileURL
         var bundleInformation = stat()
-        guard standardizedBundle.pathExtension == "app" || standardizedBundle.lastPathComponent == kitName,
+        guard standardizedBundle.pathExtension == "app",
               Darwin.lstat(standardizedBundle.path, &bundleInformation) == 0,
               bundleInformation.st_mode & S_IFMT == S_IFDIR else {
             throw HelperError.io("Omarchy can start only from inside the app")
         }
 
         let canonicalBundle = standardizedBundle.resolvingSymlinksInPath()
-        let bundledHelper = canonicalBundle.appendingPathComponent(TryOmarchyKit.helperPath, isDirectory: false)
+        let bundledHelper = canonicalBundle.appendingPathComponent(helperPath, isDirectory: false)
         guard let executableURL,
               executableURL.standardizedFileURL.resolvingSymlinksInPath().path == bundledHelper.path else {
             throw HelperError.io("Omarchy can start only from the app's own helper")
@@ -349,20 +342,6 @@ enum QEMUGPULauncherPath {
     }
 }
 
-enum MicrophoneAuthorizationState: Equatable {
-    case authorized
-    case denied
-    case restricted
-    case notDetermined
-}
-
-enum CameraAuthorizationState: Equatable {
-    case authorized
-    case denied
-    case restricted
-    case notDetermined
-}
-
 enum AccessibilityAuthorizationState: Equatable {
     case authorized
     case unavailable
@@ -382,110 +361,6 @@ struct AccessibilityLaunchDecision: Equatable {
                 warning: "Accessibility is not active yet; Omarchy will start without Command-to-Super mapping. The mapping becomes available on a later launch after macOS recognizes the grant."
             )
         }
-    }
-}
-
-struct MicrophoneLaunchDecision: Equatable {
-    let allowsLaunch: Bool
-    let warning: String?
-
-    static func make(for state: MicrophoneAuthorizationState) -> Self {
-        switch state {
-        case .authorized:
-            Self(allowsLaunch: true, warning: nil)
-        case .denied:
-            Self(
-                allowsLaunch: true,
-                warning: "Microphone access is denied. Audio playback will continue, but guest recording is unavailable. Enable Try Omarchy in System Settings > Privacy & Security > Microphone, then relaunch."
-            )
-        case .restricted:
-            Self(
-                allowsLaunch: true,
-                warning: "Microphone access is restricted by macOS policy. Audio playback will continue, but guest recording is unavailable. Ask the Mac administrator to allow microphone access for Try Omarchy."
-            )
-        case .notDetermined:
-            Self(
-                allowsLaunch: true,
-                warning: "Microphone access was not requested. Audio playback will continue, but guest recording is unavailable until access is enabled."
-            )
-        }
-    }
-}
-
-struct CameraLaunchDecision: Equatable {
-    let allowsLaunch: Bool
-    let warning: String?
-
-    static func make(for state: CameraAuthorizationState) -> Self {
-        switch state {
-        case .authorized:
-            Self(allowsLaunch: true, warning: nil)
-        case .denied:
-            Self(
-                allowsLaunch: true,
-                warning: "Camera access is denied. Omarchy will continue without the Mac camera. Enable Try Omarchy in System Settings > Privacy & Security > Camera, then relaunch."
-            )
-        case .restricted:
-            Self(
-                allowsLaunch: true,
-                warning: "Camera access is restricted by macOS policy. Omarchy will continue without the Mac camera. Ask the Mac administrator to allow camera access for Try Omarchy."
-            )
-        case .notDetermined:
-            Self(
-                allowsLaunch: true,
-                warning: "Camera access was not requested. Omarchy will continue without the Mac camera until access is enabled."
-            )
-        }
-    }
-}
-
-enum MicrophonePreflight {
-    static func authorizationState() -> MicrophoneAuthorizationState {
-        switch AVCaptureDevice.authorizationStatus(for: .audio) {
-        case .authorized:
-            return .authorized
-        case .denied:
-            return .denied
-        case .restricted:
-            return .restricted
-        case .notDetermined:
-            return .notDetermined
-        @unknown default:
-            return .restricted
-        }
-    }
-
-    static func requestAccess(completion: @escaping (Bool) -> Void) {
-        AVCaptureDevice.requestAccess(for: .audio, completionHandler: completion)
-    }
-
-    static func decision() -> MicrophoneLaunchDecision {
-        .make(for: authorizationState())
-    }
-}
-
-enum CameraPreflight {
-    static func authorizationState() -> CameraAuthorizationState {
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            return .authorized
-        case .denied:
-            return .denied
-        case .restricted:
-            return .restricted
-        case .notDetermined:
-            return .notDetermined
-        @unknown default:
-            return .restricted
-        }
-    }
-
-    static func requestAccess(completion: @escaping (Bool) -> Void) {
-        AVCaptureDevice.requestAccess(for: .video, completionHandler: completion)
-    }
-
-    static func decision() -> CameraLaunchDecision {
-        .make(for: authorizationState())
     }
 }
 

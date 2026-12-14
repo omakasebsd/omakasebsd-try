@@ -1,7 +1,6 @@
 import Darwin
 import Foundation
 import Testing
-import TryOmarchyKitClient
 @testable import OmarchyVMHelper
 
 @Suite("QEMU GPU app launch request")
@@ -91,10 +90,6 @@ struct QEMUGPURuntimeEnvironmentTests {
     @Test("storage reset ignores inherited integration settings")
     func sanitizesReset() {
         let controlledKeys = [
-            AudioLaunchConfiguration.inheritedSDLDeviceNameKey,
-            AudioLaunchConfiguration.outputDeviceNameKey,
-            AudioLaunchConfiguration.inputDeviceNameKey,
-            SharedFolderPolicy.environmentKey,
             PortForwardPolicy.environmentKey,
             VMResourceLaunchConfiguration.cpuEnvironmentKey,
             VMResourceLaunchConfiguration.memoryEnvironmentKey,
@@ -363,8 +358,8 @@ struct QEMUGPUStorageSpaceEstimateTests {
 
 @Suite("Bundled QEMU GPU launcher path")
 struct QEMUGPULauncherPathTests {
-    @Test("resolves the launcher in the app, a renamed app and the kit", arguments: [
-        "Try Omarchy.app", "Omarchy.app", "Try Omarchy 2.app", TryOmarchyKit.bundleName,
+    @Test("resolves the launcher in the app and a renamed app", arguments: [
+        "Try Omarchy.app", "Omarchy.app", "Try Omarchy 2.app",
     ])
     func resolvesBundledLauncher(bundleName: String) throws {
         let fixture = try makeFixture(bundleName: bundleName)
@@ -387,12 +382,12 @@ struct QEMUGPULauncherPathTests {
             == fixture.launcher)
         #expect(try QEMUGPULauncherPath.resolve(
             bundleURL: fixture.bundle,
-            executableURL: linkedBundle.appendingPathComponent(TryOmarchyKit.helperPath)
+            executableURL: linkedBundle.appendingPathComponent(QEMUGPULauncherPath.helperPath)
         ) == fixture.launcher)
     }
 
-    @Test("rejects a folder that is neither an app nor the kit", arguments: [
-        "Try Omarchy", "Other.bundle", "debug",
+    @Test("rejects a folder that is not an app", arguments: [
+        "Try Omarchy", "Other.bundle", "debug", "TryOmarchyKit",
     ])
     func rejectsOtherFolders(bundleName: String) throws {
         let fixture = try makeFixture(bundleName: bundleName)
@@ -409,7 +404,7 @@ struct QEMUGPULauncherPathTests {
             try? FileManager.default.removeItem(at: fixture.root)
             try? FileManager.default.removeItem(at: other.root)
         }
-        let looseHelper = fixture.bundle.appendingPathComponent(TryOmarchyKit.helperName)
+        let looseHelper = fixture.bundle.appendingPathComponent("omarchy-vm-helper")
 
         for executable in [other.helper, looseHelper, nil] {
             #expect(throws: HelperError.self) {
@@ -461,7 +456,7 @@ struct QEMUGPULauncherPathTests {
             .appendingPathComponent("omarchy-qemu-path-\(UUID().uuidString)", isDirectory: true)
             .resolvingSymlinksInPath()
         let bundle = root.appendingPathComponent(bundleName, isDirectory: true)
-        let helper = bundle.appendingPathComponent(TryOmarchyKit.helperPath)
+        let helper = bundle.appendingPathComponent(QEMUGPULauncherPath.helperPath)
         let scripts = bundle.appendingPathComponent("Contents/Resources/scripts", isDirectory: true)
         let launcher = scripts.appendingPathComponent(QEMUGPULauncherPath.launcherName)
         try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
@@ -474,38 +469,6 @@ struct QEMUGPULauncherPathTests {
             #expect(Darwin.chmod(launcher.path, 0o755) == 0)
         }
         return PathFixture(root: root, bundle: bundle, helper: helper, launcher: launcher)
-    }
-}
-
-@Suite("Microphone launch policy")
-struct MicrophoneLaunchDecisionTests {
-    @Test("denial keeps playback launchable and gives recovery instructions")
-    func deniedStillLaunches() {
-        let decision = MicrophoneLaunchDecision.make(for: .denied)
-        #expect(decision.allowsLaunch)
-        #expect(decision.warning?.contains("Audio playback will continue") == true)
-        #expect(decision.warning?.contains("System Settings > Privacy & Security > Microphone") == true)
-    }
-
-    @Test("restriction keeps playback launchable with an administrator action")
-    func restrictedStillLaunches() {
-        let decision = MicrophoneLaunchDecision.make(for: .restricted)
-        #expect(decision.allowsLaunch)
-        #expect(decision.warning?.contains("Mac administrator") == true)
-    }
-
-    @Test("authorization launches without a warning")
-    func authorizedHasNoWarning() {
-        let decision = MicrophoneLaunchDecision.make(for: .authorized)
-        #expect(decision.allowsLaunch)
-        #expect(decision.warning == nil)
-    }
-
-    @Test("an unrequested microphone remains optional")
-    func notDeterminedStillLaunches() {
-        let decision = MicrophoneLaunchDecision.make(for: .notDetermined)
-        #expect(decision.allowsLaunch)
-        #expect(decision.warning?.contains("was not requested") == true)
     }
 }
 

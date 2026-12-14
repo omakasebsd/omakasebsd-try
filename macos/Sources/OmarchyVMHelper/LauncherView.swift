@@ -7,13 +7,7 @@ struct LauncherActions {
     var launchOrDone: () -> Void = {}
     var launchAnyway: () -> Void = {}
     var dismissPermissionPrompt: () -> Void = {}
-    var dismissWhatsNew: () -> Void = {}
-    var openWhatsNewNotes: () -> Void = {}
     var accessibilityAction: () -> Void = {}
-    var microphoneAction: () -> Void = {}
-    var cameraAction: () -> Void = {}
-    var chooseSharedFolder: () -> Void = {}
-    var setSharedFolderEnabled: (Bool) -> Void = { _ in }
     var chooseUSBDevice: () -> Void = {}
     var setUSBDeviceEnabled: (Bool) -> Void = { _ in }
     var configureNetwork: () -> Void = {}
@@ -22,14 +16,11 @@ struct LauncherActions {
     var manageStorage: () -> Void = {}
     var openStorageLocation: () -> Void = {}
     var setImmersive: (Bool) -> Void = { _ in }
-    var setUsesNotch: (Bool) -> Void = { _ in }
     var configureKeyboard: () -> Void = {}
-    var setUsesAllDisplays: (Bool) -> Void = { _ in }
     var setStartAutomatically: (Bool) -> Void = { _ in }
     var resetSettings: () -> Void = {}
     var restart: () -> Void = {}
     var shutDown: () -> Void = {}
-    var checkForUpdates: () -> Void = {}
 }
 
 extension LauncherPane {
@@ -37,7 +28,7 @@ extension LauncherPane {
         switch self {
         case .home: .omarchy
         case .permissions: SettingIcon("hand.raised.fill", .blue)
-        case .sharing: SettingIcon("folder.fill", .cyan)
+        case .sharing: SettingIcon("cable.connector", .gray)
         case .network: SettingIcon("network", .blue)
         case .virtualMachine: SettingIcon("cpu", .purple)
         case .startup: SettingIcon("power", .gray)
@@ -51,7 +42,6 @@ extension LauncherAttentionItem {
         case .storage: SettingIcon("externaldrive.fill", .gray)
         case .network: SettingIcon("network", .blue)
         case .usb: SettingIcon("cable.connector", .gray)
-        case .sharedFolder: SettingIcon("folder.fill", .cyan)
         }
     }
 }
@@ -75,9 +65,6 @@ struct LauncherView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .windowBackgroundColor))
             .disabled(state.permissionRequestInFlight)
-            .sheet(isPresented: $state.whatsNewPresented) {
-                WhatsNewSheet(state: state, actions: actions)
-            }
         }
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 760, minHeight: 500)
@@ -161,21 +148,16 @@ private struct LauncherSidebar: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 44) }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !state.runsInAnotherApp { appRelease }
-        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { appVersion }
     }
 
-    private var appRelease: some View {
+    private var appVersion: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(state.appVersionLabel)
                 .lineLimit(2)
                 .truncationMode(.middle)
                 .help(state.appVersionLabel)
                 .accessibilityIdentifier("app-version")
-            Button(state.appReleaseActionTitle, action: actions.checkForUpdates)
-                .buttonStyle(.link)
-                .accessibilityIdentifier("app-release-check")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -214,9 +196,6 @@ private struct HomePane: View {
                             .font(.system(size: 26, weight: .bold))
                             .accessibilityAddTraits(.isHeader)
                         status
-                        Text(state.guest.lines.first ?? "")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
                         HStack(spacing: 10) { homeActions }
                             .padding(.top, 10)
                     }
@@ -232,7 +211,7 @@ private struct HomePane: View {
                 } header: {
                     Text("Get Started")
                 } footer: {
-                    SectionNote("Omarchy runs without these, but your Mac keyboard, microphone, and camera won’t fully work inside it.")
+                    SectionNote("Omarchy runs without this, but Command won’t work as Super inside it.")
                 }
             }
 
@@ -253,30 +232,6 @@ private struct HomePane: View {
                     detail: [StartMenuPresentation.immersiveDetail(isEnabled: state.immersive)]
                 ) {
                     LauncherSwitch("Immersive Mode", isOn: state.immersive, set: actions.setImmersive)
-                }
-                if state.immersive {
-                    SettingRow(
-                        icon: SettingIcon("display.2", .blue),
-                        title: "All Displays",
-                        detail: [StartMenuPresentation.displaysDetail(isEnabled: state.usesAllDisplays)]
-                    ) {
-                        LauncherSwitch("All Displays", isOn: state.usesAllDisplays, set: actions.setUsesAllDisplays)
-                    }
-                }
-                SettingRow(
-                    icon: SettingIcon("folder.fill", .cyan),
-                    title: "Shared Folder",
-                    detail: state.sharedFolder.compactDetailLines ?? [state.sharedFolder.detail]
-                ) {
-                    if state.sharedFolderState.path == nil {
-                        Button("Choose…", action: actions.chooseSharedFolder)
-                    } else {
-                        LauncherSwitch(
-                            "Shared Folder",
-                            isOn: state.sharedFolderState.isEnabled,
-                            set: actions.setSharedFolderEnabled
-                        )
-                    }
                 }
                 SettingRow(
                     icon: SettingIcon("cpu", .purple),
@@ -322,12 +277,10 @@ private struct HomePane: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(!state.launchEnabled)
                 .accessibilityIdentifier("launch-button")
-            if !state.runsInAnotherApp {
-                Button("Restart Omarchy…", action: actions.restart)
-                    .controlSize(.large)
-                    .disabled(!state.runningActionsEnabled)
-                    .accessibilityIdentifier("restart-vm-button")
-            }
+            Button("Restart Omarchy…", action: actions.restart)
+                .controlSize(.large)
+                .disabled(!state.runningActionsEnabled)
+                .accessibilityIdentifier("restart-vm-button")
             if state.canResetStorage {
                 Button("Shut Down…", action: actions.shutDown)
                     .controlSize(.large)
@@ -427,36 +380,14 @@ private struct PermissionsSection: View {
             ) {
                 PermissionControl(presentation: state.accessibility, action: actions.accessibilityAction)
             }
-            SettingRow(
-                icon: SettingIcon("mic.fill", .orange),
-                title: "Microphone",
-                detail: [state.microphone.detail]
-            ) {
-                PermissionControl(
-                    presentation: state.microphone,
-                    waiting: state.microphoneRequestInFlight,
-                    action: actions.microphoneAction
-                )
-            }
-            SettingRow(
-                icon: SettingIcon("camera.fill", .green),
-                title: "Camera",
-                detail: [state.camera.detail]
-            ) {
-                PermissionControl(
-                    presentation: state.camera,
-                    waiting: state.cameraRequestInFlight,
-                    action: actions.cameraAction
-                )
-            }
         } footer: {
-            SectionNote("Microphone and camera are optional. Change these anytime in System Settings › Privacy & Security.")
+            SectionNote("Change this anytime in System Settings › Privacy & Security.")
         }
     }
 }
 
-/// Requests that bring the Mac keyboard, microphone, and camera into
-/// Omarchy, shared by Home and the first-launch prompt.
+/// Requests that bring the Mac keyboard into Omarchy, shared by Home and the
+/// first-launch prompt.
 private struct PermissionRows: View {
     let state: LauncherState
     let actions: LauncherActions
@@ -472,30 +403,6 @@ private struct PermissionRows: View {
                     detail: ["Use Super shortcuts and your full Mac keyboard inside Omarchy."]
                 ) {
                     PermissionControl(presentation: state.accessibility, action: actions.accessibilityAction)
-                }
-            case .microphone:
-                SettingRow(
-                    icon: SettingIcon("mic.fill", .orange),
-                    title: "Microphone",
-                    detail: ["Use your microphones inside Omarchy."]
-                ) {
-                    PermissionControl(
-                        presentation: state.microphone,
-                        waiting: state.microphoneRequestInFlight,
-                        action: actions.microphoneAction
-                    )
-                }
-            case .camera:
-                SettingRow(
-                    icon: SettingIcon("camera.fill", .green),
-                    title: "Camera",
-                    detail: ["Use your cameras inside Omarchy."]
-                ) {
-                    PermissionControl(
-                        presentation: state.camera,
-                        waiting: state.cameraRequestInFlight,
-                        action: actions.cameraAction
-                    )
                 }
             }
         }
@@ -515,7 +422,7 @@ private struct PermissionPromptSheet: View {
                 Text("Get the Full Experience")
                     .font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                Text("Allow these so your Mac keyboard, microphone, and camera work inside Omarchy. You can change them anytime in Permissions.")
+                Text("Allow Accessibility so Command works as Super inside Omarchy. You can change it anytime in Permissions.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -531,7 +438,7 @@ private struct PermissionPromptSheet: View {
             .formStyle(.grouped)
             .scrollDisabled(true)
             .scrollContentBackground(.hidden)
-            .frame(height: 230)
+            .frame(height: 90)
 
             HStack {
                 Button("Cancel", action: actions.dismissPermissionPrompt)
@@ -547,69 +454,6 @@ private struct PermissionPromptSheet: View {
         }
         .frame(width: 520)
         .disabled(state.permissionRequestInFlight)
-    }
-}
-
-/// What changed in this release, once after an update; an item that is a
-/// setting has its switch here.
-private struct WhatsNewSheet: View {
-    let state: LauncherState
-    let actions: LauncherActions
-
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 8) {
-                OmarchyAppTile(size: 64)
-                    .accessibilityHidden(true)
-                Text("What’s New in Try Omarchy \(WhatsNew.version.major).\(WhatsNew.version.minor)")
-                    .font(.title2.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Text("You can change these anytime in Settings.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 32)
-            .padding(.top, 28)
-
-            Form {
-                Section {
-                    ForEach(WhatsNew.items) { item in
-                        SettingRow(icon: SettingIcon(item.symbol, item.color), title: item.title,
-                                   detail: [detail(for: item)]) {
-                            if item.setting == .allDisplays {
-                                LauncherSwitch("All Displays", isOn: state.immersive && state.usesAllDisplays) { isOn in
-                                    // All Displays works in Immersive Mode only.
-                                    if isOn, !state.immersive { actions.setImmersive(true) }
-                                    actions.setUsesAllDisplays(isOn)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .scrollContentBackground(.hidden)
-            .fixedSize(horizontal: false, vertical: true)
-
-            HStack {
-                Button("Release Notes", action: actions.openWhatsNewNotes)
-                Spacer()
-                Button("Continue", action: actions.dismissWhatsNew)
-                    .keyboardShortcut(.defaultAction)
-                    .accessibilityIdentifier("whats-new-continue")
-            }
-            .controlSize(.large)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
-        }
-        .frame(width: 520)
-    }
-
-    private func detail(for item: WhatsNew.Item) -> String {
-        guard item.setting == .allDisplays, !state.immersive else { return item.detail }
-        return item.detail + " Turning it on also turns on Immersive Mode."
     }
 }
 
@@ -642,23 +486,6 @@ private struct SharingSection: View {
 
     var body: some View {
         Section {
-            SettingRow(
-                icon: SettingIcon("folder.fill", .cyan),
-                title: "Shared Folder",
-                detail: state.sharedFolderState.problem == nil
-                    ? state.sharedFolder.compactDetailLines ?? [state.sharedFolder.detail] : [],
-                warning: state.sharedFolderState.problem
-            ) {
-                Button("Choose…", action: actions.chooseSharedFolder)
-                if state.sharedFolderState.path != nil {
-                    LauncherSwitch(
-                        "Shared Folder",
-                        isOn: state.sharedFolderState.isEnabled,
-                        set: actions.setSharedFolderEnabled
-                    )
-                }
-            }
-
             SettingRow(
                 icon: SettingIcon("cable.connector", .gray),
                 title: "USB Device",
@@ -760,20 +587,8 @@ private struct VirtualMachineSection: View {
                         .disabled(!state.manageStorageEnabled)
                 }
             }
-
-            // Omarchy updates itself inside the VM (omarchy update); this row
-            // only reports what the guest last said about its versions.
-            SettingRow(icon: .omarchy, title: "Omarchy", detail: state.guest.lines) {
-                if state.guestReported {
-                    if state.guest.isCurrent {
-                        StatusLabel(text: "Up to Date", symbol: "checkmark.circle.fill", color: .green)
-                    } else {
-                        StatusLabel(text: "Update Pending", symbol: "arrow.down.circle.fill", color: .orange)
-                    }
-                }
-            }
         } footer: {
-            SectionNote("Resource changes apply the next time Omarchy starts. Omarchy updates itself inside the VM with omarchy update.")
+            SectionNote("Resource changes apply the next time Omarchy starts.")
         }
     }
 }
@@ -794,26 +609,6 @@ private struct StartupSection: View {
                 LauncherSwitch("Immersive Mode", isOn: state.immersive, set: actions.setImmersive)
             }
 
-            if state.notchAvailable {
-                SettingRow(
-                    icon: SettingIcon("macbook", .gray),
-                    title: "Camera Notch",
-                    detail: [StartMenuPresentation.notchDetail(isEnabled: state.usesNotch)]
-                ) {
-                    LauncherSwitch("Camera Notch", isOn: state.usesNotch, set: actions.setUsesNotch)
-                }
-            }
-
-            if state.immersive {
-                SettingRow(
-                    icon: SettingIcon("display.2", .blue),
-                    title: "All Displays",
-                    detail: [StartMenuPresentation.displaysDetail(isEnabled: state.usesAllDisplays)]
-                ) {
-                    LauncherSwitch("All Displays", isOn: state.usesAllDisplays, set: actions.setUsesAllDisplays)
-                }
-            }
-
             SettingRow(
                 icon: SettingIcon("keyboard", .gray),
                 title: "Keyboard",
@@ -825,16 +620,12 @@ private struct StartupSection: View {
                 Button("Configure…", action: actions.configureKeyboard)
             }
 
-            if !state.runsInAnotherApp {
-                SettingRow(
-                    icon: SettingIcon("forward.fill", .orange),
-                    title: "Skip Launcher",
-                    detail: [state.isRunning
-                        ? "Launch Omarchy with your saved settings. Open settings anytime from Omarchy’s Setup menu."
-                        : "Launch Omarchy with your saved settings. Hold Option while opening the app to show the launcher."]
-                ) {
-                    LauncherSwitch("Skip Launcher", isOn: state.startAutomatically, set: actions.setStartAutomatically)
-                }
+            SettingRow(
+                icon: SettingIcon("forward.fill", .orange),
+                title: "Skip Launcher",
+                detail: ["Launch Omarchy with your saved settings. Hold Option while opening the app to show the launcher."]
+            ) {
+                LauncherSwitch("Skip Launcher", isOn: state.startAutomatically, set: actions.setStartAutomatically)
             }
         }
         .disabled(!state.settingsEnabled)
@@ -859,9 +650,7 @@ private struct ResetSection: View {
                     .accessibilityIdentifier("reset-settings-button")
             }
         } footer: {
-            if !state.runsInAnotherApp {
-                SectionNote("To start over with a fresh Omarchy, delete the VM in Manage VMs.")
-            }
+            SectionNote("To start over with a fresh Omarchy, delete the VM in Manage VMs.")
         }
     }
 }

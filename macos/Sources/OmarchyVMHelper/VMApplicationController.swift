@@ -49,9 +49,7 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     private let initialArguments: [String]
     private let baseEnvironment: [String: String]
     private let session: VMRunSession
-    private let preferenceStore: AudioRoutingPreferenceStore
     private let vmSettings: LauncherSettingsFile
-    private let sharedFolderStore: SharedFolderPreferenceStore
     private let usbDeviceStore: USBDevicePreferenceStore
     private let portForwardingStore: PortForwardingPreferenceStore
     private let networkStore: VMNetworkPreferenceStore
@@ -63,16 +61,11 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     private let storageLocationStore: StorageLocationPreferenceStore
     private let volumeProbe: VolumeProbing
     private let volumeRootDetector: VolumeRootDetecting
-    private let deviceProvider: HostAudioDeviceProviding
     private let bundledMetrics: BundledGuestMetrics?
     private var startMenuWindow: StartMenuWindow?
-    private var settingsBridge: NativeSettingsBridge?
     private let disposableWorkspace = DisposableVMWorkspace()
     private var isDisposable: Bool { initialArguments.first == QEMUGPUStorageOption.ephemeral.rawValue }
     private var settingsReturnApplication: NSRunningApplication?
-    private let appReleaseChecker: AppReleaseChecker
-    private var appReleaseWindow: AppReleaseWindow?
-    private var appReleasePromptScheduled = false
     private let activationController = ApplicationActivationController()
     private var applicationTerminationPending = false
     private var lifecycle: VMRunLifecycle { session.lifecycle }
@@ -90,17 +83,14 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         initialArguments: [String],
         baseEnvironment: [String: String] = ProcessInfo.processInfo.environment,
         supervisor: QEMUGPUProcessSupervisor = QEMUGPUProcessSupervisor(),
-        preferenceStore: AudioRoutingPreferenceStore = AudioRoutingPreferenceStore(),
         legacyPreferences: UserDefaults = .standard,
         startupPreferenceStore: StartupPreferenceStore = StartupPreferenceStore(),
         resourceLimits: VMResourceLimits = .current,
         volumeProbe: VolumeProbing = URLVolumeProbe(),
         volumeRootDetector: VolumeRootDetecting = FileManagerVolumeRootDetector(),
-        deviceProvider: HostAudioDeviceProviding = CoreAudioHostAudioDeviceProvider(),
         bundledMetrics: BundledGuestMetrics? = QEMUGPUStorageSpaceEstimate.bundledMetrics(),
         factoryManifest: FactoryDownloadManifest? = FactoryDownloadManifest.bundled(),
-        bundlesFactoryImage: Bool = QEMUGPUStorageSpaceEstimate.bundlesFactoryImage(),
-        appReleaseChecker: AppReleaseChecker? = nil
+        bundlesFactoryImage: Bool = QEMUGPUStorageSpaceEstimate.bundlesFactoryImage()
     ) {
         self.initialArguments = initialArguments
         self.baseEnvironment = baseEnvironment
@@ -111,7 +101,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             bundlesFactoryImage: bundlesFactoryImage,
             bundledMetrics: bundledMetrics
         )
-        self.preferenceStore = preferenceStore
         let storageLocationStore = StorageLocationPreferenceStore(
             storage: LauncherSettingsFile.storageLocation(legacy: legacyPreferences)
         )
@@ -123,7 +112,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
                                                               preference: storageLocationStore.load())
         }
         self.vmSettings = vmSettings
-        self.sharedFolderStore = SharedFolderPreferenceStore(storage: vmSettings)
         self.usbDeviceStore = USBDevicePreferenceStore(storage: vmSettings)
         self.portForwardingStore = PortForwardingPreferenceStore(storage: vmSettings)
         self.networkStore = VMNetworkPreferenceStore(storage: vmSettings)
@@ -135,17 +123,10 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         self.storageLocationStore = storageLocationStore
         self.volumeProbe = volumeProbe
         self.volumeRootDetector = volumeRootDetector
-        self.deviceProvider = deviceProvider
         self.bundledMetrics = bundledMetrics
-        self.appReleaseChecker = appReleaseChecker ?? AppReleaseChecker()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        appReleaseChecker.onChange = { [weak self] in
-            self?.startMenuWindow?.refreshAppReleaseStatus()
-            self?.appReleaseWindow?.refresh()
-            self?.scheduleAppReleasePrompt()
-        }
         session.onEvent = { [weak self] event in self?.handle(event) }
         session.observeHost()
         let startupRoot = startupPreferenceRoot()
@@ -158,42 +139,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             initialArguments: initialArguments
         )
         prepareStartMenu(startAutomatically: startAutomatically)
-        appReleaseChecker.checkAutomaticallyIfDue()
-        scheduleAppReleasePrompt()
-    }
-
-    private func scheduleAppReleasePrompt() {
-        guard !appReleasePromptScheduled else { return }
-        appReleasePromptScheduled = true
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.appReleasePromptScheduled = false
-            self.presentAppReleasePromptIfReady()
-        }
-    }
-
-    private func presentAppReleasePromptIfReady() {
-        let ready = NSApp.isActive && !isPresentingBlockingAlert
-            && NSApp.modalWindow == nil && !lifecycle.isStopping && !lifecycle.isTerminating
-            && appReleaseWindow?.isVisible != true
-            && startMenuWindow?.canPresentAppReleasePrompt == true
-        guard let release = appReleaseChecker.automaticPromptRelease(presentationReady: ready),
-              let window = startMenuWindow?.window else { return }
-        // Remember presentation before attaching the sheet to avoid duplicate prompts.
-        appReleaseChecker.acknowledgeRelease(release)
-        AppReleasePrompt.alert(for: release).beginSheetModal(for: window) { response in
-            if response == .alertFirstButtonReturn {
-                NSWorkspace.shared.open(release.url)
-            }
-        }
-    }
-
-    @objc func checkForAppUpdates(_ sender: Any?) {
-        activationController.reconcile()
-        if appReleaseWindow == nil {
-            appReleaseWindow = AppReleaseWindow(checker: appReleaseChecker)
-        }
-        appReleaseWindow?.show()
     }
 
     @objc func showSettings(_ sender: Any?) {
@@ -212,7 +157,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) {
         activationController.reconcile()
         startMenuWindow?.applicationDidBecomeActive()
-        scheduleAppReleasePrompt()
     }
 
     private func prepareStartMenu(startAutomatically: Bool, honorInitialReset: Bool = true) {
@@ -225,16 +169,8 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         let canResetStorage = initialArguments.first != QEMUGPUStorageOption.ephemeral.rawValue
         let startMenu = StartMenuWindow(
             accessibilityStatus: { AXIsProcessTrusted() },
-            microphoneStatus: { MicrophonePreflight.authorizationState() },
-            cameraStatus: { CameraPreflight.authorizationState() },
             requestAccessibility: { [weak self] in
                 self?.requestOptionalAccessibilityPermission()
-            },
-            requestMicrophone: { completion in
-                MicrophonePreflight.requestAccess(completion: completion)
-            },
-            requestCamera: { completion in
-                CameraPreflight.requestAccess(completion: completion)
             },
             canResetStorage: canResetStorage,
             storageLocation: { [weak self] in
@@ -275,15 +211,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             },
             moveStorageLocation: { [weak self] source, path, progress, completion in
                 self?.moveStorageLocation(from: source, to: path, progress: progress, completion: completion)
-            },
-            sharedFolderStatus: { [weak self] in
-                self?.sharedFolderMenuState() ?? SharedFolderMenuState.disabled
-            },
-            chooseSharedFolder: { [weak self] path in
-                self?.chooseSharedFolder(path)
-            },
-            setSharedFolderEnabled: { [weak self] enabled in
-                self?.setSharedFolderEnabled(enabled)
             },
             usbDeviceStatus: { [weak self] in
                 self?.usbDeviceMenuState() ?? .disabled
@@ -326,30 +253,11 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
                 preferences.isImmersive = isImmersive
                 store.save(preferences)
             },
-            notchAvailable: { HostDisplayCutouts.macHasNotch() },
-            usesNotch: { [weak self] in
-                self?.fullscreenPreferenceStore.load().usesNotch ?? true
-            },
-            setUsesNotch: { [weak self] usesNotch in
-                guard let store = self?.fullscreenPreferenceStore else { return }
-                var preferences = store.load()
-                preferences.usesNotch = usesNotch
-                store.save(preferences)
-            },
             keyboardRouting: { [weak self] in
                 self?.keyboardRoutingPreferenceStore.load() ?? .defaults
             },
             saveKeyboardRouting: { [weak self] preferences in
                 self?.keyboardRoutingPreferenceStore.save(preferences)
-            },
-            usesAllDisplays: { [weak self] in
-                self?.fullscreenPreferenceStore.load().usesAllDisplays ?? false
-            },
-            setUsesAllDisplays: { [weak self] usesAllDisplays in
-                guard let store = self?.fullscreenPreferenceStore else { return }
-                var preferences = store.load()
-                preferences.usesAllDisplays = usesAllDisplays
-                store.save(preferences)
             },
             startAutomatically: { [weak self] in
                 guard let self else { return false }
@@ -366,23 +274,16 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
                     return nil
                 } catch { return error.localizedDescription }
             },
-            appVersionLabel: appReleaseChecker.installed.label,
-            appReleaseActionTitle: { [weak self] in
-                self?.appReleaseChecker.menuTitle ?? "Check for Updates…"
-            },
-            checkForAppUpdates: { [weak self] in self?.checkForAppUpdates(nil) },
+            appVersionLabel: AppVersion.label,
             permissionPromptShown: { UserDefaults.standard.bool(forKey: Self.permissionPromptShownKey) },
             setPermissionPromptShown: { UserDefaults.standard.set(true, forKey: Self.permissionPromptShownKey) },
             firstBootCompleted: { UserDefaults.standard.bool(forKey: Self.firstBootCompletedKey) },
             setFirstBootCompleted: { UserDefaults.standard.set(true, forKey: Self.firstBootCompletedKey) },
-            whatsNewDue: { [weak self] in self?.whatsNewDue() ?? false },
-            setWhatsNewSeen: { Self.recordWhatsNewSeen() },
             launch: { [weak self] in
                 self?.startVirtualMachine()
             }
         )
         startMenuWindow = startMenu
-        startMenu.onAppReleasePromptOpportunity = { [weak self] in self?.scheduleAppReleasePrompt() }
         // Automatic startup uses the same launch path as the button.
         if startAutomatically {
             startMenu.launchOmarchy()
@@ -391,28 +292,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             if honorInitialReset && initialResetRequested {
                 startMenu.promptForDeletion()
             }
-        }
-    }
-
-    /// A throwaway VM says nothing about an update. A new install records
-    /// this version as seen, so What's New never greets someone on day one.
-    private func whatsNewDue() -> Bool {
-        guard !isDisposable else { return false }
-        let root = startupPreferenceRoot()
-        let hasExistingVM = root.map {
-            QEMUGPUStorageSpaceEstimate.hasRecordedPersistentDisk(stateRoot: $0.path)
-        } ?? false
-        let storageIsReachable = root.map { WhatsNew.driveIsConnected(for: $0.path) } ?? false
-        if WhatsNew.skipsForNewInstall(hasExistingVM: hasExistingVM, storageIsReachable: storageIsReachable) {
-            Self.recordWhatsNewSeen()
-        }
-        return WhatsNew.isDue(seen: WhatsNewPreferences().seenVersion, hasExistingVM: hasExistingVM)
-    }
-
-    private static func recordWhatsNewSeen() {
-        let preferences = WhatsNewPreferences()
-        if preferences.seenVersion.map({ WhatsNew.version > $0 }) ?? true {
-            preferences.seenVersion = WhatsNew.version
         }
     }
 
@@ -435,25 +314,11 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             guard accessibilityDecision.allowsLaunch else {
                 throw HelperError.io("accessibility policy unexpectedly prevented launch")
             }
-            let microphoneDecision = MicrophonePreflight.decision()
-            if let warning = microphoneDecision.warning {
-                fputs("[audio] \(warning)\n", stderr)
-            }
-            guard microphoneDecision.allowsLaunch else {
-                throw HelperError.io("microphone policy unexpectedly prevented audio playback")
-            }
             // Switching to the default is an acceptable way to start a VM, so
             // both `.available` and `.switchedToDefault` proceed here.
             guard isDisposable || resolveStorageLocationAvailability() != .cancelled else {
                 startMenuWindow?.launchDidAbort()
                 return
-            }
-            let cameraDecision = CameraPreflight.decision()
-            if let warning = cameraDecision.warning {
-                fputs("[camera] \(warning)\n", stderr)
-            }
-            guard cameraDecision.allowsLaunch else {
-                throw HelperError.io("camera policy unexpectedly prevented launch")
             }
             session.start(arguments: launchArguments(), context: { [weak self] in
                 self?.runContext() ?? VMRunSession.LaunchContext(environment: [:], stateRoot: nil,
@@ -509,8 +374,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     /// Every launcher setting returns to its default. Which VM is selected,
     /// the VM itself, and permission choices stay.
     private func resetSettings() {
-        preferenceStore.save(.systemDefaults)
-        sharedFolderStore.save(.disabled)
         usbDeviceStore.save(.disabled)
         try? portForwardingStore.save([])
         try? networkStore.save(VMNetworkPreferences())
@@ -614,18 +477,8 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     /// should never fail because an unrelated port mapping is unavailable.
     /// `launch()` validates the composed mappings itself, after calling this.
     private func childLaunchContext(forReset: Bool = false) -> ChildLaunchContext {
-        let audio = AudioLaunchConfiguration.make(
-            baseEnvironment: QEMUGPURuntimeEnvironment.sanitizedForLaunch(baseEnvironment),
-            preferences: preferenceStore.load(),
-            catalog: deviceProvider.catalog()
-        )
-        let sharing = SharedFolderLaunchConfiguration.make(
-            baseEnvironment: audio.environment,
-            preference: sharedFolderStore.load(),
-            homeDirectory: Self.homeDirectory
-        )
         let usb = USBPassthroughLaunchConfiguration.make(
-            baseEnvironment: sharing.environment,
+            baseEnvironment: QEMUGPURuntimeEnvironment.sanitizedForLaunch(baseEnvironment),
             preference: usbDeviceStore.load(),
             connected: HostUSBDevices.connected()
         )
@@ -646,8 +499,7 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             preferences: resolvedResources(),
             limits: resourceLimits
         )
-        let language = LanguageLaunchConfiguration.make(baseEnvironment: resources.environment)
-        var storageEnvironment = language.environment
+        var storageEnvironment = resources.environment
         if let directory = disposableWorkspace.directory {
             storageEnvironment[StorageLocationPolicy.environmentKey] = directory.path
             // A disposable session clones the main storage folder's factory
@@ -687,16 +539,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             requestSettingsAction: { [weak self] action in self?.shutDownForSettings(action) },
             closeSettings: { [weak self] in self?.closeRunningSettings() }
         )
-        let settingsSocket = URL(fileURLWithPath: qmpSocketPath)
-            .deletingLastPathComponent().appendingPathComponent("settings.sock").path
-        do {
-            settingsBridge = try NativeSettingsBridge(socketPath: settingsSocket) { [weak self] in
-                self?.showRunningSettings() ?? false
-            }
-        } catch {
-            // Settings access is optional; losing it must not stop a running VM.
-            fputs("[settings] \(error.localizedDescription)\n", stderr)
-        }
     }
 
     private func showRunningSettings() -> Bool {
@@ -748,38 +590,12 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
     }
 
-    private func sharedFolderMenuState() -> SharedFolderMenuState {
-        SharedFolderMenuState.make(
-            preference: sharedFolderStore.load(),
-            homeDirectory: Self.homeDirectory
-        )
-    }
-
-    /// Returns an error message when the folder is rejected; otherwise saves
-    /// it as the enabled share.
-    private func chooseSharedFolder(_ path: String) -> String? {
-        do {
-            let canonical = try SharedFolderPolicy.validate(path, homeDirectory: Self.homeDirectory)
-            sharedFolderStore.save(SharedFolderPreference(path: canonical, isEnabled: true))
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
     private func usbDeviceMenuState() -> USBDeviceMenuState {
         USBDeviceMenuState.make(
             preference: usbDeviceStore.load(),
             connected: HostUSBDevices.connected(),
             environment: baseEnvironment
         )
-    }
-
-    private func setSharedFolderEnabled(_ enabled: Bool) {
-        var preference = sharedFolderStore.load()
-        guard preference.path != nil else { return }
-        preference.isEnabled = enabled
-        sharedFolderStore.save(preference)
     }
 
     private func savePortForwarding(_ mappings: [PortForwardMapping]) -> String? {
@@ -1085,8 +901,6 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     }
 
     private func childDidExit(_ exit: VMRunSession.Exit) {
-        settingsBridge?.stop()
-        settingsBridge = nil
         settingsReturnApplication = nil
         if exit.reachedStart {
             startMenuWindow?.dismiss()

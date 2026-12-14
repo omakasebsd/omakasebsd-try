@@ -4,8 +4,7 @@ import Foundation
 
 /// One run of the VM: downloading the image a new VM needs, the launcher
 /// process, QMP readiness, Mac sleep, the storage volume going away, and the
-/// exit. The full app's launcher and the headless run mode (`--run-vm`) both
-/// run the VM through it, so the installer trial runs the same core.
+/// exit.
 @MainActor
 final class VMRunSession {
     struct LaunchContext {
@@ -186,9 +185,6 @@ final class VMRunSession {
     func beginResumeAfterHostWake() {
         hostSleepCoordinator.cancelWakeRetry()
         resumeAfterHostWake()
-        // The guest clock stood still while the Mac slept, paused or not; the
-        // time zone bridge prompts the guest to recover it now.
-        HostWake.post()
     }
 
     private func beginFactoryDownloadIfNeeded(_ context: LaunchContext,
