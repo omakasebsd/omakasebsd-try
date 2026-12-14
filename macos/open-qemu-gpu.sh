@@ -69,15 +69,6 @@ bundle_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$inf
 [[ $bundle_executable == omakasebsd-vm-helper ]] || {
   fail "built app has an unexpected executable: $bundle_executable"
 }
-microphone_usage=$(/usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$info_plist" 2>/dev/null) || {
-  fail "built app has no microphone usage description"
-}
-[[ -n $microphone_usage ]] || fail "built app has an empty microphone usage description"
-camera_usage=$(/usr/libexec/PlistBuddy -c 'Print :NSCameraUsageDescription' "$info_plist" 2>/dev/null) || {
-  fail "built app has no camera usage description"
-}
-[[ -n $camera_usage ]] || fail "built app has an empty camera usage description"
-
 # `open` starts the app from the launchd session, not this shell, so the
 # experimental USB opt-in only reaches the VM when it is forwarded explicitly.
 usb_environment=()
@@ -85,16 +76,10 @@ if [[ -n ${OMAKASEBSD_VM_USB_HOST:-} ]]; then
   usb_environment=(--env "OMAKASEBSD_VM_USB_HOST=$OMAKASEBSD_VM_USB_HOST")
 fi
 
-fido_environment=()
-if [[ -n ${OMAKASEBSD_VM_FIDO_DEVICE:-} ]]; then
-  fido_environment=(--env "OMAKASEBSD_VM_FIDO_DEVICE=$OMAKASEBSD_VM_FIDO_DEVICE")
-fi
-
 exec /usr/bin/open \
   -n \
   -W \
   ${usb_environment[@]+"${usb_environment[@]}"} \
-  ${fido_environment[@]+"${fido_environment[@]}"} \
   --stdin /dev/null \
   --stdout /dev/null \
   --stderr /dev/null \
