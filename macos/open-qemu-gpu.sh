@@ -71,15 +71,17 @@ bundle_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$inf
 }
 # `open` starts the app from the launchd session, not this shell, so the
 # experimental USB opt-in only reaches the VM when it is forwarded explicitly.
-usb_environment=()
-if [[ -n ${OMAKASEBSD_VM_USB_HOST:-} ]]; then
-  usb_environment=(--env "OMAKASEBSD_VM_USB_HOST=$OMAKASEBSD_VM_USB_HOST")
-fi
+forwarded_environment=()
+for name in OMAKASEBSD_VM_USB_HOST OMAKASEBSD_VM_DEBUG_QMP; do
+  if [[ -n ${!name:-} ]]; then
+    forwarded_environment+=(--env "$name=${!name}")
+  fi
+done
 
 exec /usr/bin/open \
   -n \
   -W \
-  ${usb_environment[@]+"${usb_environment[@]}"} \
+  ${forwarded_environment[@]+"${forwarded_environment[@]}"} \
   --stdin /dev/null \
   --stdout /dev/null \
   --stderr /dev/null \

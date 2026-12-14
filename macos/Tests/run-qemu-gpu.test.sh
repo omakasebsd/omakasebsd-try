@@ -243,6 +243,10 @@ output=$(launch) && fail "an unknown storage layout launched"
 assert_contains "$output" "this VM uses a storage layout this version does not know"
 mv "$test_root/vm.json" "$state/shell/vm.json"
 
+# --- a second QMP socket only when asked for, at a safe path ---------------------
+assert_not_contains "$(launch)" "-qmp unix:/private/tmp/debug"
+assert_contains "$(OMAKASEBSD_VM_DEBUG_QMP=/private/tmp/debug-qmp.sock launch)" "-qmp unix:/private/tmp/debug-qmp.sock,server=on,wait=off"
+
 # --- full screen starts at the main display's size, a window at 1920x1080 ---------------
 output=$(OMAKASEBSD_VM_IMMERSIVE=0 launch)
 assert_contains "$output" "bochs-display,id=vm-display,xres=1920,yres=1080,vgamem=16M,"
@@ -438,7 +442,7 @@ for setting in OMAKASEBSD_VM_CPUS=2 OMAKASEBSD_VM_MEMORY_MIB=1024 OMAKASEBSD_VM_
   OMAKASEBSD_VM_DISK_GIB=0 OMAKASEBSD_VM_DISK_GIB=9000 \
   'OMAKASEBSD_VM_USB_HOST=vendorid=0x05ac,romfile=/etc/hosts' 'OMAKASEBSD_VM_USB_HOST=vendorid=0x05ac -s' \
   OMAKASEBSD_VM_HVF_TRACE_LOG=relative.log OMAKASEBSD_VM_IMMERSIVE=2 OMAKASEBSD_VM_DRY_RUN=2 \
-  OMAKASEBSD_NETWORK_MODE=vmnet \
+  OMAKASEBSD_NETWORK_MODE=vmnet OMAKASEBSD_VM_DEBUG_QMP=relative.sock OMAKASEBSD_VM_DEBUG_QMP=/tmp/a,b \
   OMAKASEBSD_VM_PORT_FORWARDS=tcp:22:22:22; do
   launch_env=("$setting" OMAKASEBSD_VM_STATE_ROOT="$untouched")
   output=$(launch) && fail "$setting was accepted"

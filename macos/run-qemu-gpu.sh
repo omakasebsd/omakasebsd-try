@@ -290,6 +290,14 @@ fi
 hvf_trace_log=${OMAKASEBSD_VM_HVF_TRACE_LOG:-}
 [[ -z $hvf_trace_log || $hvf_trace_log == /* ]] || fail "OMAKASEBSD_VM_HVF_TRACE_LOG must be an absolute path"
 
+# A second QMP socket for tests and screenshots (screendump), since the app
+# holds the first one.
+debug_qmp=${OMAKASEBSD_VM_DEBUG_QMP:-}
+if [[ -n $debug_qmp ]]; then
+  [[ $debug_qmp == /* && $debug_qmp != *,* && ${#debug_qmp} -lt 100 && -d ${debug_qmp%/*} ]] ||
+    fail "OMAKASEBSD_VM_DEBUG_QMP must be an absolute socket path, without commas, in an existing folder"
+fi
+
 # --- machine ---------------------------------------------------------------------
 qemu_machine='virt,gic-version=3'
 qemu_accel=(-accel hvf)
@@ -636,6 +644,9 @@ if [[ -n $usb_host_properties ]]; then
   qemu_args+=(
     -device "usb-host,bus=vm-usb.0,id=vm-usb-host,$usb_host_properties"
   )
+fi
+if [[ -n $debug_qmp ]]; then
+  qemu_args+=(-qmp "unix:$debug_qmp,server=on,wait=off")
 fi
 if [[ -n $hvf_trace_log ]]; then
   qemu_args+=(-trace hvf_vm_map -trace hvf_vm_unmap -trace hvf_vm_protect -D "$hvf_trace_log")
