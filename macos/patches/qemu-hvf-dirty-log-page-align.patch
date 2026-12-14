@@ -1,0 +1,49 @@
+From: Try OmakaseBSD contributors
+Subject: [PATCH] hvf: protect whole host pages for dirty logging
+
+Applies after qemu-hvf-mapped-sections.patch.
+
+A display that logs dirty pages over a framebuffer whose size is not a
+multiple of the 16 KiB host page, such as bochs-display at 1920x1080,
+made hvf_log_start() hand hv_vm_protect() an unaligned size, and QEMU
+aborted on the assertion in do_hv_vm_protect(). Round the range out to
+whole host pages instead.
+
+diff --git a/accel/hvf/hvf-all.c b/accel/hvf/hvf-all.c
+index e831ec3..f341836 100644
+--- a/accel/hvf/hvf-all.c
++++ b/accel/hvf/hvf-all.c
+@@ -79,15 +79,30 @@ static void do_hv_vm_protect(hwaddr start, size_t size,
+     assert_hvf_ok(ret);
+ }
+ 
++/*
++ * Display devices log dirty pages over their visible framebuffer, whose size
++ * (for example 1920x1080x4 bytes) need not be a multiple of the 16 KiB host
++ * page. Hypervisor.framework protects whole pages, so cover every page the
++ * range touches; the extra pages belong to the same RAM block.
++ */
++static void hvf_protect_pages(hwaddr addr, size_t size, hv_memory_flags_t flags)
++{
++    hwaddr page_mask = qemu_real_host_page_mask();
++    hwaddr start = addr & page_mask;
++    hwaddr end = (addr + size + ~page_mask) & page_mask;
++
++    do_hv_vm_protect(start, end - start, flags);
++}
++
+ void hvf_protect_clean_range(hwaddr addr, size_t size)
+ {
+-    do_hv_vm_protect(addr, size, HV_MEMORY_READ | HV_MEMORY_EXEC);
++    hvf_protect_pages(addr, size, HV_MEMORY_READ | HV_MEMORY_EXEC);
+ }
+ 
+ void hvf_unprotect_dirty_range(hwaddr addr, size_t size)
+ {
+-    do_hv_vm_protect(addr, size,
+-                     HV_MEMORY_READ | HV_MEMORY_WRITE | HV_MEMORY_EXEC);
++    hvf_protect_pages(addr, size,
++                      HV_MEMORY_READ | HV_MEMORY_WRITE | HV_MEMORY_EXEC);
+ }
+ 
+ /*
