@@ -7,7 +7,7 @@ The factory image is the disk every new VM starts from. The app copies it once i
 - A raw disk image, not qcow2, a whole number of 512-byte sectors.
 - A GPT partition table with an EFI system partition. The firmware is edk2 for QEMU's `virt` machine, so the ESP must hold a removable-media loader at `\EFI\BOOT\BOOTAA64.EFI`. OpenBSD's installer puts its own there.
 - The OpenBSD console on the framebuffer: `set tty fb0` in `/etc/boot.conf`. The VM's serial port goes to `console.log` in the storage folder, not to the window.
-- The display's preferred mode (EDID) is the fitted size of the main Mac display, 1920x1200 pixels at most by default ([architecture](architecture.md#the-virtual-hardware)). The size is fixed for the VM's run.
+- The display's preferred mode (EDID) is the size of the window or the screen, within a pixel budget ([architecture](architecture.md#the-virtual-hardware)). It changes when the window or the screen does; a guest that follows it polls the EDID.
 - Drivers the guest uses: `vioblk` for the disk, `em` for the network (DHCP), or `vio` with `OMAKASEBSD_VM_NIC=virtio`, `viornd`, `viomb`, and `xhci` with `ukbd` and `ums` for the keyboard and the tablet or mouse. Stock OpenBSD drives the display only as the firmware's framebuffer (`simplefb`); a desktop needs a kernel with a driver for `bochs-display`.
 - Any size. The VM's disk is a sparse file of the image's size, made larger by the launcher's disk setting (64 GiB by default, `OMAKASEBSD_VM_DISK_GIB`). Nothing in the launcher touches the partitions; the guest grows its own.
 

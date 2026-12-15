@@ -15,10 +15,13 @@ struct HostDisplayLayoutTests {
     @Test("every display's points, the main display first, then left to right")
     func points() {
         let external = external(x: 1512, y: 0)
-        #expect(HostDisplayLayout.points([external, panel]) == "1512x982\n2560x1440")
-        #expect(HostDisplayLayout.points([external]) == "2560x1440")
-        let notched = HostDisplay(frame: panel.frame, isBuiltin: true, isMain: true, topInset: 38)
-        #expect(HostDisplayLayout.points([notched]) == "1512x944")
+        #expect(HostDisplayLayout.points([external, panel]) == "1512x982@1 1512x982\n2560x1440@1 2560x1440")
+        #expect(HostDisplayLayout.points([external]) == "2560x1440@1 2560x1440")
+        let notched = HostDisplay(
+            frame: panel.frame, isBuiltin: true, isMain: true, topInset: 38,
+            scale: 2, visibleSize: CGSize(width: 1512, height: 905)
+        )
+        #expect(HostDisplayLayout.points([notched]) == "1512x944@2 1512x905")
         #expect(HostDisplayLayout.points([]) == "")
     }
 
@@ -27,6 +30,6 @@ struct HostDisplayLayoutTests {
     func detected() {
         let detected = HostDisplayLayout.detectPoints()
         #expect(detected.isEmpty || detected.range(
-            of: "^[0-9]{1,5}x[0-9]{1,5}(\n[0-9]{1,5}x[0-9]{1,5}){0,3}$", options: .regularExpression) != nil)
+            of: "^[0-9]{1,5}x[0-9]{1,5}@[1-9] [0-9]{1,5}x[0-9]{1,5}(\n[0-9]{1,5}x[0-9]{1,5}@[1-9] [0-9]{1,5}x[0-9]{1,5}){0,3}$", options: .regularExpression) != nil)
     }
 }

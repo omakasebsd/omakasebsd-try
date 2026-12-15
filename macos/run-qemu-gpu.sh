@@ -385,56 +385,78 @@ if [[ -n $release_key ]]; then
   cocoa_release_key=",release-key=$release_key"
 fi
 
-# The guest draws every pixel on the CPU, so its framebuffer follows the Mac
-# display's size in points, not Retina pixels, and Cocoa scales it up. A
-# display larger than the pixel budget is scaled down to fit it, keeping its
-# aspect ratio. Fast Macs can raise the budget.
+# The guest draws every pixel on the CPU, so the area of its display is
+# capped by a pixel budget. A larger host area is divided by the smallest whole
+# factor that fits the budget, so every guest pixel covers a whole number of
+# Mac pixels and the picture stays sharp: 3440x1440 at 1x becomes 1720x720 at
+# 2x. Fast Macs can raise the budget, up to the display's own pixels.
 default_display_max_pixels=2304000
 display_max_pixels=${OMAKASEBSD_VM_DISPLAY_MAX_PIXELS:-$default_display_max_pixels}
 [[ $display_max_pixels =~ ^[1-9][0-9]{5,7}$ ]] && ((display_max_pixels >= 307200 && display_max_pixels <= 33177600)) ||
   fail "OMAKASEBSD_VM_DISPLAY_MAX_PIXELS must be a number of pixels from 307200 (640x480) to 33177600 (7680x4320)"
+# QEMU's display applies the same rule when the window or screen changes size.
+export OMAKASEBSD_DISPLAY_MAX_PIXELS=$display_max_pixels
 
-# Prints "XRES YRES" for a display of WIDTH x HEIGHT points within the budget:
-# the width a multiple of 8, the height even.
+# Prints "XRES YRES" for an area of WIDTH x HEIGHT pixels within the budget:
+# divided by the smallest whole factor that fits, the width a multiple of 8,
+# the height even, 640x480 at least.
 fit_display() {
   awk -v w="$1" -v h="$2" -v max="$display_max_pixels" 'BEGIN {
-    s = sqrt(max / (w * h)); if (s > 1) s = 1
-    x = int(w * s / 8) * 8; y = int(h * s / 2) * 2
+    for (k = 1; int(w / k) * int(h / k) > max; k++) {}
+    x = int(w / k / 8) * 8; y = int(h / k / 2) * 2
+    if (x < 640) x = 640
+    if (y < 480) y = 480
     print x, y
   }'
 }
 
+# Prints "WIDTH HEIGHT" in points for a window on a display whose usable area
+# is WIDTH x HEIGHT points: 16:10, at most 1920x1200 and nine tenths of the
+# area below the title bar, the width a multiple of 8 and the height even.
+fit_window() {
+  awk -v w="$1" -v h="$2" 'BEGIN {
+    cw = int(w * 0.9); ch = int((h - 28) * 0.9)
+    if (cw > 1920) cw = 1920
+    if (ch > 1200) ch = 1200
+    if (cw * 10 > ch * 16) cw = int(ch * 16 / 10); else ch = int(cw * 10 / 16)
+    cw = int(cw / 8) * 8; ch = int(ch / 2) * 2
+    if (cw < 640) cw = 640
+    if (ch < 400) ch = 400
+    print cw, ch
+  }'
+}
+
 # The firmware sets the mode once at boot from the display's preferred size
-# (EDID), which is the main display's fitted size. A guest that changes mode
-# later may pick any attached display's fitted size, so the display memory
-# holds the largest of them.
+# (EDID): the main display's full-screen area, or the window QEMU opens on it.
+# Later the EDID follows the window and the screen (QEMU's ui_info), and the
+# display memory holds the largest mode the budget allows.
 display_xres=1920 display_yres=1080
-display_largest_bytes=$((display_xres * display_yres * 4))
+unset OMAKASEBSD_WINDOW_SIZE
 display_points=$("$native_bridge" --host-display-points 2>/dev/null) || display_points=
-first_display=1
-while IFS= read -r size; do
-  [[ -n $size ]] || continue
-  if [[ $size =~ ^([1-9][0-9]{2,4})x([1-9][0-9]{2,4})$ ]] &&
-     ((BASH_REMATCH[1] <= 16384 && BASH_REMATCH[2] <= 16384)); then
-    read -r fitted_x fitted_y < <(fit_display "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")
-    if ((first_display)); then
-      display_xres=$fitted_x display_yres=$fitted_y
-      display_largest_bytes=$((fitted_x * fitted_y * 4))
-      first_display=0
-    fi
-    ((fitted_x * fitted_y * 4 <= display_largest_bytes)) || display_largest_bytes=$((fitted_x * fitted_y * 4))
+size=${display_points%%$'\n'*}
+if [[ $size =~ ^([1-9][0-9]{2,4})x([1-9][0-9]{2,4})@([1-3])\ ([1-9][0-9]{2,4})x([1-9][0-9]{2,4})$ ]] &&
+   ((BASH_REMATCH[1] <= 16384 && BASH_REMATCH[2] <= 16384)); then
+  display_scale=${BASH_REMATCH[3]}
+  if [[ $full_screen == on ]]; then
+    read -r display_xres display_yres < <(fit_display \
+      $((BASH_REMATCH[1] * display_scale)) $((BASH_REMATCH[2] * display_scale)))
   else
-    echo "run-qemu-gpu: ignoring unexpected display size: $size" >&2
+    read -r window_x window_y < <(fit_window "${BASH_REMATCH[4]}" "${BASH_REMATCH[5]}")
+    export OMAKASEBSD_WINDOW_SIZE="${window_x}x${window_y}"
+    read -r display_xres display_yres < <(fit_display \
+      $((window_x * display_scale)) $((window_y * display_scale)))
   fi
-done <<<"$display_points"
-read -r capped_x capped_y < <(fit_display "$display_xres" "$display_yres")
-display_xres=$capped_x display_yres=$capped_y
+elif [[ -n $size ]]; then
+  echo "run-qemu-gpu: ignoring unexpected display size: $size" >&2
+fi
+display_largest_bytes=$((display_max_pixels * 4))
+((display_xres * display_yres * 4 <= display_largest_bytes)) || display_largest_bytes=$((display_xres * display_yres * 4))
 # The display's memory, in a power of two of MiB.
 display_vgamem_mib=16
 while ((display_vgamem_mib * 1048576 < display_largest_bytes)); do
   display_vgamem_mib=$((display_vgamem_mib * 2))
 done
-echo "[qemu-gpu] Display: ${display_xres}x${display_yres}, budget $display_max_pixels pixels, ${display_vgamem_mib} MiB display memory" >&2
+echo "[qemu-gpu] Display: ${display_xres}x${display_yres}${OMAKASEBSD_WINDOW_SIZE:+ in a ${OMAKASEBSD_WINDOW_SIZE}-point window}, budget $display_max_pixels pixels, ${display_vgamem_mib} MiB display memory" >&2
 
 open_storage
 if [[ $storage_mode == reset ]]; then

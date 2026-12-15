@@ -1,0 +1,42 @@
+From: Try OmakaseBSD contributors
+Subject: [PATCH] bochs-display: offer the UI's size as the preferred mode
+
+--- a/hw/display/bochs-display.c	2026-12-15 09:53:40.241399628 +0100
++++ b/hw/display/bochs-display.c	2026-12-15 09:53:40.244517629 +0100
+@@ -257,8 +257,36 @@
+     return true;
+ }
+ 
++/*
++ * The UI's window or screen size becomes the EDID's preferred mode. The
++ * device has no hotplug interrupt; a guest that wants to follow the window
++ * polls the EDID. Widths are multiples of 8, heights even, and the mode fits
++ * the video memory.
++ */
++static void bochs_display_ui_info(void *opaque, uint32_t head, QemuUIInfo *info)
++{
++    BochsDisplayState *s = opaque;
++    uint32_t width = info->width / 8 * 8;
++    uint32_t height = info->height / 2 * 2;
++
++    if (!s->enable_edid || head != 0 || width < 640 || height < 480) {
++        return;
++    }
++    while ((uint64_t)width * height * 4 > s->vgamem) {
++        width = (width - 8) / 8 * 8;
++        height = (uint32_t)((uint64_t)height * width / (width + 8)) / 2 * 2;
++    }
++    if (width == s->edid_info.prefx && height == s->edid_info.prefy) {
++        return;
++    }
++    s->edid_info.prefx = width;
++    s->edid_info.prefy = height;
++    qemu_edid_generate(s->edid_blob, sizeof(s->edid_blob), &s->edid_info);
++}
++
+ static const GraphicHwOps bochs_display_gfx_ops = {
+     .gfx_update = bochs_display_update,
++    .ui_info = bochs_display_ui_info,
+ };
+ 
+ static void bochs_display_realize(PCIDevice *dev, Error **errp)

@@ -25,7 +25,7 @@ QEMU runs the guest under Apple's Hypervisor framework on a `virt` machine with 
 
 | Device | QEMU | OpenBSD |
 | --- | --- | --- |
-| Display | `bochs-display`, sized to the main Mac display in points within a pixel budget | `bochsdrm` in the OmakaseBSD image's kernel; `simplefb` in stock OpenBSD |
+| Display | `bochs-display`, sized to the window or the screen within a pixel budget | `bochsdrm` in the OmakaseBSD image's kernel; `simplefb` in stock OpenBSD |
 | Keyboard and pointer | `qemu-xhci`, `usb-kbd`, `usb-tablet` (or `usb-mouse`) | `xhci`, `ukbd`, `ums` |
 | Disk | `virtio-blk-pci`, raw file | `vioblk` |
 | Network | `e1000e` (or `virtio-net-pci`), user-mode NAT or a bridge | `em` (or `vio`) |
@@ -33,9 +33,11 @@ QEMU runs the guest under Apple's Hypervisor framework on a `virt` machine with 
 | Memory balloon | `virtio-balloon-pci` | `viomb` |
 | Serial console | `-serial file:console.log` | `com0` |
 
-The guest draws on the CPU, so its framebuffer follows the main Mac display's size in points, not Retina pixels, and Cocoa scales it up. A display above the pixel budget, 1920x1200 (2,304,000 pixels) by default, is scaled down to it with its aspect ratio kept. The display reports that size as its preferred mode (EDID), and its memory fits the largest attached display at the same budget, so a guest that changes mode later still fits. `OMAKASEBSD_VM_DISPLAY_MAX_PIXELS` raises or lowers the budget.
+The guest draws on the CPU, so the area of its display is capped by a pixel budget, 2,304,000 pixels (1920x1200) by default. The guest's size is the window's or the screen's size in Mac pixels, divided by the smallest whole factor that fits the budget, so each guest pixel covers a whole number of Mac pixels and the picture stays sharp: a 3440x1440 display at 1x runs the guest at 1720x720 in full screen, and a Retina display at its size in points. A window opens at 16:10, at most 1920x1200 points and nine tenths of the screen, and the guest starts at that size. `OMAKASEBSD_VM_DISPLAY_MAX_PIXELS` raises or lowers the budget; at 4953600 a 3440x1440 display runs 1:1, at about a fifth of the frame rate. The display memory holds the largest mode the budget allows.
 
-The firmware's QemuVideoDxe driver sets the preferred mode at boot. Stock OpenBSD has no driver for `bochs-display` on arm64 and keeps that framebuffer as its console. The OmakaseBSD image's kernel adds `bochsdrm`, a KMS driver, so Hyprland has a DRM device; Mesa renders in software (llvmpipe). The window scales the guest's screen; resizing the window does not change the guest's resolution.
+The display reports the size as its preferred mode (EDID), which the firmware's QemuVideoDxe driver sets at boot. When the window or the screen changes size, QEMU rewrites the EDID with the new size about a second after the change ends (bochs-display's `ui_info`; the EDID is in BAR 2 at offset 0). The device has no hotplug interrupt, so a guest that wants to follow polls the EDID. Until the guest switches, the window shows the old picture scaled with its aspect kept: by whole factors when it is enlarged, by fractions only when it is shrunk.
+
+Stock OpenBSD has no driver for `bochs-display` on arm64 and keeps the firmware's framebuffer as its console. The OmakaseBSD image's kernel adds `bochsdrm`, a KMS driver, so Hyprland has a DRM device; Mesa renders in software (llvmpipe).
 
 Stock ArmVirtQemu drives only ramfb and virtio-gpu, so `macos/build-uefi-firmware.sh` builds edk2 with QemuVideoDxe added. The variable store is 64 MiB per VM.
 

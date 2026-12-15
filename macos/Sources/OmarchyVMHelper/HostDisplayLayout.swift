@@ -9,12 +9,21 @@ struct HostDisplay: Equatable {
     let isBuiltin: Bool
     let isMain: Bool
     let topInset: CGFloat
+    /// Device pixels per point.
+    let scale: Int
+    /// The part a window may use, without the menu bar and the Dock.
+    let visibleSize: CGSize
 
-    init(frame: CGRect, isBuiltin: Bool, isMain: Bool = false, topInset: CGFloat = 0) {
+    init(
+        frame: CGRect, isBuiltin: Bool, isMain: Bool = false, topInset: CGFloat = 0,
+        scale: Int = 1, visibleSize: CGSize? = nil
+    ) {
         self.frame = frame
         self.isBuiltin = isBuiltin
         self.isMain = isMain
         self.topInset = topInset
+        self.scale = max(1, scale)
+        self.visibleSize = visibleSize ?? frame.size
     }
 
     /// The part of the display the guest's output covers.
@@ -37,13 +46,17 @@ enum HostDisplayLayout {
         return Array((main + others).prefix(maximumDisplays))
     }
 
-    /// Each chosen display's size in points, one "WIDTHxHEIGHT" line per
-    /// display, the main display first. The launcher sizes the guest's
-    /// framebuffer from points, not Retina pixels, and Cocoa scales it up.
-    /// "" without a display.
+    /// One line per chosen display, the main display first:
+    /// "WIDTHxHEIGHT@SCALE VISIBLE_WIDTHxVISIBLE_HEIGHT", the full-screen area
+    /// in points, device pixels per point, and the area a window may use in
+    /// points. The launcher sizes the guest's display from them. "" without a
+    /// display.
     static func points(_ displays: [HostDisplay]) -> String {
         chosen(displays)
-            .map { "\(Int($0.area.width.rounded()))x\(Int($0.area.height.rounded()))" }
+            .map {
+                "\(Int($0.area.width.rounded()))x\(Int($0.area.height.rounded()))@\($0.scale) "
+                    + "\(Int($0.visibleSize.width.rounded()))x\(Int($0.visibleSize.height.rounded()))"
+            }
             .joined(separator: "\n")
     }
 
@@ -61,7 +74,10 @@ enum HostDisplayLayout {
             let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
             let builtin = number.map { CGDisplayIsBuiltin(CGDirectDisplayID($0.uint32Value)) != 0 } ?? false
             let inset = builtin ? max(0, screen.safeAreaInsets.top) : 0
-            return HostDisplay(frame: screen.frame, isBuiltin: builtin, isMain: index == 0, topInset: inset)
+            return HostDisplay(
+                frame: screen.frame, isBuiltin: builtin, isMain: index == 0, topInset: inset,
+                scale: Int(screen.backingScaleFactor.rounded()), visibleSize: screen.visibleFrame.size
+            )
         }
     }
 }

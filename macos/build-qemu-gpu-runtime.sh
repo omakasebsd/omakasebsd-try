@@ -100,6 +100,8 @@ qemu-cocoa-release-key.patch d82f09081a86a4cc653db64bc50be5554576b92c77ff22bccae
 qemu-cocoa-without-opengl.patch 1b8e6dea966819eaa8a00f7c557630f91cee22dce5ff7b82dfbe0bdf3d07caf2
 qemu-omakasebsd-identity.patch b0b8d81bccf66a2e5b7fc0afd2a9aedac5fb88ba4ce0831b6a59a9c827fc44d7
 qemu-cocoa-quit-powers-down.patch 9a21327a8b3eeb3550009fe446174cba2498a4693455a52ff210923323bffb5b
+qemu-bochs-display-follows-window.patch 1670eb6ec196fbe873ca07345d3b2421fade39c9f935fe28677ec7f33caa0e58
+qemu-cocoa-whole-pixel-scaling.patch 1e74b1ca2b891274d738e180ff39cf0a6fce187c90873554a516fa07e9060fdf
 EOF
 }
 

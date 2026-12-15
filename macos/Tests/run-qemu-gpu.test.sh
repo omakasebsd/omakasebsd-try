@@ -44,7 +44,7 @@ cat >"$app/Contents/MacOS/omakasebsd-vm-helper" <<'SH'
 case $1 in
   --host-keyboard-geometry) echo "${FAKE_KEYBOARD-jis}" ;;
   --host-caps-lock-input) printf '%s\n' "${FAKE_CAPS_LOCK_INPUT-}" ;;
-  --host-display-points) printf '%b\n' "${FAKE_DISPLAY_POINTS-1512x982}" ;;
+  --host-display-points) printf '%b\n' "${FAKE_DISPLAY_POINTS-1512x982@2 1512x945}" ;;
   --sparsify) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -258,25 +258,35 @@ assert_not_contains "$output" "usb-tablet"
 assert_contains "$output" "-device virtio-net-pci,id=vm-nic,netdev=vm-net,"
 assert_not_contains "$output" "e1000e"
 
-# --- the display follows the Mac display in points, within a pixel budget -------
-output=$(OMAKASEBSD_VM_IMMERSIVE=0 launch)
+# --- the display: whole Mac pixels per guest pixel, within a pixel budget -------
+# Full screen on a Retina panel: 3024x1964 pixels, halved.
+output=$(launch)
 assert_contains "$output" "bochs-display,id=vm-display,xres=1512,yres=982,vgamem=16M,"
 assert_contains "$output" "Display: 1512x982, budget 2304000 pixels, 16 MiB display memory"
-for points in '' '3024x1964;reboot' '99999x1964' '30x20'; do
+# A window: 16:10 in nine tenths of the usable area, its first mode in pixels.
+output=$(OMAKASEBSD_VM_IMMERSIVE=0 launch)
+assert_contains "$output" "xres=1320,yres=824,vgamem=16M,"
+assert_contains "$output" "Display: 1320x824 in a 1320x824-point window"
+for points in '' '3024x1964;reboot' '99999x1964@1 1x1' '30x20' '1512x982'; do
   output=$(FAKE_DISPLAY_POINTS=$points launch)
   assert_contains "$output" "xres=1920,yres=1080,vgamem=16M,"
 done
-assert_contains "$(FAKE_DISPLAY_POINTS=99999x1964 launch)" "ignoring unexpected display size"
-# A large display keeps its aspect ratio within the budget.
-assert_contains "$(FAKE_DISPLAY_POINTS=3440x1440 launch)" "xres=2344,yres=982,vgamem=16M,"
-assert_contains "$(FAKE_DISPLAY_POINTS=2560x1440 launch)" "xres=2016,yres=1138,vgamem=16M,"
-assert_contains "$(FAKE_DISPLAY_POINTS=1920x1200 launch)" "xres=1920,yres=1200,vgamem=16M,"
-# The budget can be raised or lowered; the memory fits the largest display.
-output=$(FAKE_DISPLAY_POINTS='1512x982\n6016x3384' OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=33177600 launch)
-assert_contains "$output" "xres=1512,yres=982,vgamem=128M,"
-output=$(FAKE_DISPLAY_POINTS='1512x982\n6016x3384' launch)
-assert_contains "$output" "xres=1512,yres=982,vgamem=16M,"
-assert_contains "$(FAKE_DISPLAY_POINTS=1512x982 OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=307200 launch)" "xres=680,yres=446,"
+assert_contains "$(FAKE_DISPLAY_POINTS='99999x1964@1 1x1' launch)" "ignoring unexpected display size"
+# A 1x display above the budget is halved, not scaled by a fraction.
+assert_contains "$(FAKE_DISPLAY_POINTS='3440x1440@1 3440x1387' launch)" "xres=1720,yres=720,vgamem=16M,"
+output=$(FAKE_DISPLAY_POINTS='3440x1440@1 3440x1387' OMAKASEBSD_VM_IMMERSIVE=0 launch)
+assert_contains "$output" "xres=1920,yres=1200,vgamem=16M,"
+assert_contains "$output" "in a 1920x1200-point window"
+assert_contains "$(FAKE_DISPLAY_POINTS='2560x1440@1 2560x1415' launch)" "xres=1280,yres=720,vgamem=16M,"
+assert_contains "$(FAKE_DISPLAY_POINTS='1920x1200@1 1920x1175' launch)" "xres=1920,yres=1200,vgamem=16M,"
+# The budget can be raised, to the display's own pixels, or lowered; the
+# memory holds the largest mode the budget allows.
+output=$(FAKE_DISPLAY_POINTS='3440x1440@1 3440x1387\n1512x982@2 1512x945' OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=4953600 launch)
+assert_contains "$output" "xres=3440,yres=1440,vgamem=32M,"
+assert_contains "$(OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=33177600 launch)" "vgamem=128M,"
+assert_contains "$(OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=307200 launch)" "xres=640,yres=480,"
+grep -q '^export OMAKASEBSD_DISPLAY_MAX_PIXELS=\$display_max_pixels$' "$resources/scripts/run-qemu-gpu.sh" ||
+  fail "QEMU's display must get the same pixel budget"
 
 # --- the VM persists ---------------------------------------------------------------
 printf 'guest data' | dd of="$state/shell/disk.img" conv=notrunc 2>/dev/null

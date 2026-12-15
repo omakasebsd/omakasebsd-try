@@ -1,0 +1,173 @@
+From: Try OmakaseBSD contributors
+Subject: [PATCH] cocoa: scale the guest by whole pixels and keep its aspect
+
+--- a/ui/cocoa.m	2026-12-15 09:53:40.247501673 +0100
++++ b/ui/cocoa.m	2026-12-15 09:58:29.071354015 +0100
+@@ -195,6 +195,40 @@
+ static bool zoom_interpolation;
+ static NSTextField *pauseLabel;
+ 
++/*
++ * The guest draws on the CPU, so the launcher caps its display's area
++ * (OMAKASEBSD_DISPLAY_MAX_PIXELS). A host area above the cap is divided by
++ * the smallest whole factor that fits it, so each guest pixel covers a whole
++ * number of host pixels; the bochs-display wants a width that is a multiple
++ * of 8 and an even height.
++ */
++#define COCOA_DEFAULT_MAX_PIXELS 2304000
++static uint64_t cocoa_max_pixels(void)
++{
++    static uint64_t max;
++
++    if (!max) {
++        const char *value = getenv("OMAKASEBSD_DISPLAY_MAX_PIXELS");
++        unsigned long long parsed = value ? strtoull(value, NULL, 10) : 0;
++
++        max = parsed >= 307200 && parsed <= 33177600 ? parsed :
++                                                      COCOA_DEFAULT_MAX_PIXELS;
++    }
++    return max;
++}
++
++static void cocoa_fit_guest_size(uint32_t *width, uint32_t *height)
++{
++    uint64_t max = cocoa_max_pixels();
++    uint32_t factor = 1;
++
++    while ((uint64_t)(*width / factor) * (*height / factor) > max) {
++        factor++;
++    }
++    *width = MAX(640, *width / factor / 8 * 8);
++    *height = MAX(480, *height / factor / 2 * 2);
++}
++
+ static bool allow_events;
+ 
+ static NSInteger cbchangecount = -1;
+@@ -1982,13 +2016,21 @@
+ 
+     [self getRectsBeingDrawn:&rectList count:&rectCount];
+     for (i = 0; i < rectCount; i++) {
+-        clipRect = rectList[i];
++        /* The bounds can reach past the guest's picture (updateScale). */
++        NSRect drawn = NSIntersectionRect(rectList[i], NSMakeRect(0, 0, w, h));
++
++        CGContextSetRGBFillColor(viewContextRef, 0, 0, 0, 1);
++        CGContextFillRect(viewContextRef, cgrect(rectList[i]));
++        if (NSIsEmptyRect(drawn)) {
++            continue;
++        }
++        clipRect = drawn;
+         clipRect.origin.y = (float)h - (clipRect.origin.y + clipRect.size.height);
+         clipImageRef = CGImageCreateWithImageInRect(
+                                                     imageRef,
+                                                     clipRect
+                                                     );
+-        CGContextDrawImage (viewContextRef, cgrect(rectList[i]), clipImageRef);
++        CGContextDrawImage (viewContextRef, cgrect(drawn), clipImageRef);
+         CGImageRelease (clipImageRef);
+     }
+     CGImageRelease (imageRef);
+@@ -2187,12 +2229,41 @@
+     }
+ }
+ 
++/*
++ * The view's bounds in guest pixels: the guest's picture keeps its aspect,
++ * centred, at a whole number of device pixels per guest pixel whenever it is
++ * enlarged, so it stays sharp, and shrunk to fit otherwise. Until the guest
++ * has switched to a new window size, the old picture shows this way.
++ */
++- (NSRect) guestBounds
++{
++    NSSize frame = [self frame].size;
++    CGFloat backing = [self window] ? [[self window] backingScaleFactor] : 1;
++    CGFloat scale, width, height, x, y;
++
++    if (screen.width <= 0 || screen.height <= 0 ||
++        frame.width <= 0 || frame.height <= 0) {
++        return NSMakeRect(0, 0, MAX(1, screen.width), MAX(1, screen.height));
++    }
++    scale = MIN(frame.width * backing / screen.width,
++                frame.height * backing / screen.height);
++    if (scale >= 1) {
++        scale = floor(scale);
++    }
++    /* Device pixels per guest pixel, then the frame in guest pixels. */
++    width = frame.width * backing / scale;
++    height = frame.height * backing / scale;
++    x = round((width - screen.width) / 2 * scale) / scale;
++    y = round((height - screen.height) / 2 * scale) / scale;
++    return NSMakeRect(-x, -y, width, height);
++}
++
+ - (void) updateScale
+ {
+     if (display_opengl) {
+         [[self layer] setContentsScale:[[self window] backingScaleFactor]];
+     } else {
+-        [self setBoundsSize:NSMakeSize(screen.width, screen.height)];
++        [self setBounds:[self guestBounds]];
+     }
+ 
+     [self updateCursorLayout];
+@@ -2283,17 +2354,11 @@
+     info.xoff = 0;
+     info.yoff = 0;
+     head->logicalSize = frameSize;
+-    NSSize backingFrameSize = [self convertSizeToBacking:frameSize];
+-    CGFloat backingScale = [[self window] backingScaleFactor];
+-    /* Keep the corresponding Hyprland logical dimensions integral. */
+-    uint32_t cleanScaleDivisor = backingScale > 1.75 ? 2 :
+-                                 backingScale > 1.25 ? 3 : 1;
+-    info.width = MAX(cleanScaleDivisor,
+-                     (uint32_t)backingFrameSize.width / cleanScaleDivisor *
+-                         cleanScaleDivisor);
+-    info.height = MAX(cleanScaleDivisor,
+-                      (uint32_t)backingFrameSize.height / cleanScaleDivisor *
+-                          cleanScaleDivisor);
++    /* The view's bounds are in guest pixels (guestBounds), not points. */
++    CGFloat backing = [self window] ? [[self window] backingScaleFactor] : 1;
++    info.width = (uint32_t)(frameSize.width * backing);
++    info.height = (uint32_t)(frameSize.height * backing);
++    cocoa_fit_guest_size(&info.width, &info.height);
+ 
+     qemu_console_set_ui_info(head->dcl.con, &info, TRUE);
+ }
+@@ -3018,7 +3083,8 @@
+              * Note that the origin for Cocoa coords is bottom left, not top left.
+              */
+             NSRect area = [[self window] convertRectToScreen:
+-                           [self convertRect:[self bounds] toView:nil]];
++                           [self convertRect:NSMakeRect(0, 0, screen.width, screen.height)
++                                      toView:nil]];
+             NSPoint point = [[self window] convertPointToScreen:[event locationInWindow]];
+             NSSize logical = head->logicalSize;
+             NSRect desktop;
+@@ -3030,8 +3096,8 @@
+             if (NSWidth(area) <= 0 || NSHeight(area) <= 0) {
+                 return;
+             }
+-            fx = (point.x - NSMinX(area)) / NSWidth(area);
+-            fy = (NSMaxY(area) - point.y) / NSHeight(area);
++            fx = MIN(1, MAX(0, (point.x - NSMinX(area)) / NSWidth(area)));
++            fy = MIN(1, MAX(0, (NSMaxY(area) - point.y) / NSHeight(area)));
+             if (!cocoa_guest_layout_point(head->index, fx, fy, &dx, &dy)) {
+                 desktop = cocoa_desktop_rect();
+                 if (NSIsEmptyRect(desktop)) {
+@@ -3423,6 +3489,15 @@
+     CGFloat unit = floor(MIN(NSWidth(available) * 0.75 / 16.0,
+                              NSHeight(available) * 0.75 / 9.0));
+     NSSize size = NSMakeSize(16.0 * unit, 9.0 * unit);
++    const char *wanted = getenv("OMAKASEBSD_WINDOW_SIZE");
++    unsigned width, height;
++
++    /* The launcher sizes the guest's first mode to this window, in points. */
++    if (wanted && sscanf(wanted, "%ux%u", &width, &height) == 2 &&
++        width >= 320 && height >= 240 &&
++        width <= NSWidth(available) && height <= NSHeight(available)) {
++        size = NSMakeSize(width, height);
++    }
+ 
+     return NSMakeRect(floor(NSMidX(available) - size.width / 2.0),
+                       floor(NSMidY(available) - size.height / 2.0),
