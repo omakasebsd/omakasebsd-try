@@ -2,8 +2,8 @@ From: Try OmakaseBSD contributors
 Subject: [PATCH] bochs-display: offer the UI's size as the preferred mode
 
 --- a/hw/display/bochs-display.c	2026-12-15 09:53:40.241399628 +0100
-+++ b/hw/display/bochs-display.c	2026-12-15 09:53:40.244517629 +0100
-@@ -257,8 +257,36 @@
++++ b/hw/display/bochs-display.c	2026-12-15 10:44:35.599631561 +0100
+@@ -257,8 +257,38 @@
      return true;
  }
  
@@ -31,6 +31,8 @@ Subject: [PATCH] bochs-display: offer the UI's size as the preferred mode
 +    }
 +    s->edid_info.prefx = width;
 +    s->edid_info.prefy = height;
++    /* qemu_edid_generate counts extensions into a zeroed blob. */
++    memset(s->edid_blob, 0, sizeof(s->edid_blob));
 +    qemu_edid_generate(s->edid_blob, sizeof(s->edid_blob), &s->edid_info);
 +}
 +
