@@ -446,20 +446,24 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         return preferences
     }
 
-    private func minimumDiskGiB() -> Int {
+    private func existingDiskBytes() -> Int64? {
         let root = disposableWorkspace.directory ?? QEMUGPUStorageSpaceEstimate.storageRootURL(
             environment: baseEnvironment, preference: storageLocationStore.load()
         )
         let disk = root?.appendingPathComponent("shell/disk.img")
         let attributes = disk.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path) }
-        let bytes = (attributes?[.type] as? FileAttributeType) == .typeRegular
+        return (attributes?[.type] as? FileAttributeType) == .typeRegular
             ? (attributes?[.size] as? NSNumber)?.int64Value : nil
-        let capacity = bytes ?? bundledMetrics?.workingDiskBytes ?? (16 << 30)
+    }
+
+    private func minimumDiskGiB() -> Int {
+        let capacity = existingDiskBytes() ?? bundledMetrics?.workingDiskBytes ?? (16 << 30)
         return max(1, Int(max(0, capacity - 1) / (1 << 30)) + 1)
     }
 
     private func resolvedResources() -> VMResources {
         var resources = resourceLimits.resolve(resourcePreferenceStore.load())
+        resources.diskGiB = resourceLimits.launchDiskGiB(resources.diskGiB, hasDisk: existingDiskBytes() != nil)
         if let disk = resources.diskGiB {
             resources.diskGiB = max(disk, minimumDiskGiB())
         }

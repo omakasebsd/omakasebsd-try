@@ -15,6 +15,16 @@ struct VMResourcePreferencesTests {
         #expect(limits(memoryGiB: 7).memoryChoicesGiB.contains(4))
     }
 
+    @Test("A new VM gets the default disk even when the saved settings have no size")
+    func newDiskSize() {
+        let saved = limits().resolve(VMResources(cpuCount: 4, memoryGiB: 4))
+        #expect(saved.diskGiB == nil)
+        #expect(limits().launchDiskGiB(saved.diskGiB, hasDisk: false) == 64)
+        #expect(limits().launchDiskGiB(saved.diskGiB, hasDisk: true) == nil)
+        #expect(limits().launchDiskGiB(200, hasDisk: false) == 200)
+        #expect(limits().launchDiskGiB(200, hasDisk: true) == 200)
+    }
+
     @Test("All host cores and twelve GiB are selectable")
     func allCores() throws {
         let resources = try limits().validate(cpuCount: "18", memoryGiB: "12")

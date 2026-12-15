@@ -52,6 +52,13 @@ struct VMResourceLimits: Equatable {
         )
     }
 
+    /// Settings saved before the disk setting existed have no size: they keep
+    /// an existing disk as it is, but a new disk still gets the default, or
+    /// the guest's root filesystem would never grow past the factory's size.
+    func launchDiskGiB(_ chosen: Int?, hasDisk: Bool) -> Int? {
+        chosen ?? (hasDisk ? nil : defaults.diskGiB)
+    }
+
     func validate(cpuCount: String, memoryGiB: String, diskGiB: String = "64", minimumDiskGiB: Int = 1) throws -> VMResources {
         guard let cpus = Self.wholeNumber(cpuCount), cpuRange.contains(cpus) else {
             throw VMResourceInputError.invalidCPUCount(cpuRange.upperBound)
