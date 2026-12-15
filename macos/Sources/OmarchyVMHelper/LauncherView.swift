@@ -362,6 +362,11 @@ private struct LauncherSwitch: View {
         .labelsHidden()
         .toggleStyle(.switch)
         .controlSize(.mini)
+        // The mini switch offers no press action to accessibility clients,
+        // so VoiceOver, Switch Control and UI scripting could not flip it.
+        .accessibilityAction {
+            DispatchQueue.main.async { set(!isOn) }
+        }
     }
 }
 
