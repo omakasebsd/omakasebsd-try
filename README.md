@@ -26,7 +26,6 @@ Not there yet:
 - No GPU acceleration; the desktop is drawn in software.
 - The guest's resolution is set at launch from the Mac's display and does not follow the window when it is resized.
 - No hosted factory image. A release build is meant to download the image on first launch (`--factory-download-url`, see [docs/factory-image.md](docs/factory-image.md)), but nothing is hosted, so only development builds with a local image work.
-- The image's first boot grows the root filesystem to the VM's disk size and restarts once. With the current image that step panics the guest kernel; see [docs/factory-image.md](docs/factory-image.md).
 
 ## Build and run
 
