@@ -7,7 +7,8 @@ The factory image is the disk every new VM starts from. The app copies it once i
 - A raw disk image, not qcow2, a whole number of 512-byte sectors.
 - A GPT partition table with an EFI system partition. The firmware is edk2 for QEMU's `virt` machine, so the ESP must hold a removable-media loader at `\EFI\BOOT\BOOTAA64.EFI`. OpenBSD's installer puts its own there.
 - The OpenBSD console on the framebuffer: `set tty fb0` in `/etc/boot.conf`. The VM's serial port goes to `console.log` in the storage folder, not to the window.
-- Drivers the guest uses: `vioblk` for the disk, `vio` for the network (DHCP), `viornd`, `viomb`, and `xhci` with `ukbd` and `ums` for the keyboard and tablet. The display is the firmware's framebuffer (`simplefb`), set up from a `bochs-display`.
+- The display's preferred mode (EDID) is the fitted size of the main Mac display, 1920x1200 pixels at most by default ([architecture](architecture.md#the-virtual-hardware)).
+- Drivers the guest uses: `vioblk` for the disk, `vio` for the network (DHCP), or `em` when the launcher uses `e1000e`, `viornd`, `viomb`, and `xhci` with `ukbd` and `ums` for the keyboard and the tablet or mouse. The display is the firmware's framebuffer (`simplefb`), set up from a `bochs-display`.
 - Any size. The VM's disk is a sparse file of the image's size. The `OMAKASEBSD_VM_DISK_GIB` setting makes it larger, but nothing grows the partitions; the guest has to do that.
 
 `scripts/make-openbsd-test-image.sh` builds such a disk from the stock OpenBSD 8.0/arm64 installer: 8 GiB, user `omakase`, sshd on.

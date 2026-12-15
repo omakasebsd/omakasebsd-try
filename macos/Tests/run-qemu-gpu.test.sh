@@ -44,7 +44,7 @@ cat >"$app/Contents/MacOS/omakasebsd-vm-helper" <<'SH'
 case $1 in
   --host-keyboard-geometry) echo "${FAKE_KEYBOARD-jis}" ;;
   --host-caps-lock-input) printf '%s\n' "${FAKE_CAPS_LOCK_INPUT-}" ;;
-  --host-display-pixels) printf '%s\n' "${FAKE_DISPLAY_PIXELS-3024x1964}" ;;
+  --host-display-points) printf '%b\n' "${FAKE_DISPLAY_POINTS-1512x982}" ;;
   --sparsify) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -57,8 +57,8 @@ write_qemu() { # extra-markers...
 #!/bin/bash
 # TryOmakaseBSD.icns OMAKASEBSD_PRODUCT_ICON HVF free-page backing replacement failed $*
 if [[ "\$*" == "-device help" ]]; then
-  for device in bochs-display qemu-xhci usb-kbd usb-tablet virtio-balloon-pci virtio-blk-pci \\
-    virtio-net-pci virtio-rng-pci usb-host; do
+  for device in bochs-display qemu-xhci usb-kbd usb-tablet usb-mouse virtio-balloon-pci virtio-blk-pci \\
+    virtio-net-pci e1000e virtio-rng-pci usb-host; do
     printf 'name "%s", bus PCI\n' "\$device"
   done
   exit 0
@@ -151,7 +151,7 @@ assert_not_contains "$output" "virtualization=on"
 assert_not_contains "$output" "-smbios"
 # The OpenBSD guest's devices: no virtio-gpu, virtio input, virtio-serial,
 # sound or 9p, which it has no drivers for.
-for device in 'bochs-display,id=vm-display,xres=3024,yres=1964,vgamem=32M,edid=on,romfile=' \
+for device in 'bochs-display,id=vm-display,xres=1512,yres=982,vgamem=16M,edid=on,romfile=' \
   'usb-kbd,bus=vm-usb.0,id=vm-keyboard' 'usb-tablet,bus=vm-usb.0,id=vm-tablet' \
   'virtio-blk-pci,drive=vm-root,serial=vm-root,bootindex=0' 'virtio-rng-pci,rng=vm-rng' \
   '-device virtio-balloon-pci ' "-serial file:$state/shell/console.log"; do
@@ -247,16 +247,35 @@ mv "$test_root/vm.json" "$state/shell/vm.json"
 assert_not_contains "$(launch)" "-qmp unix:/private/tmp/debug"
 assert_contains "$(OMAKASEBSD_VM_DEBUG_QMP=/private/tmp/debug-qmp.sock launch)" "-qmp unix:/private/tmp/debug-qmp.sock,server=on,wait=off"
 
-# --- full screen starts at the main display's size, a window at 1920x1080 ---------------
+# --- the pointer and the network card can be switched -----------------------------
+output=$(launch)
+assert_contains "$output" "-device usb-tablet,bus=vm-usb.0,id=vm-tablet "
+assert_contains "$output" "-device virtio-net-pci,id=vm-nic,netdev=vm-net,"
+output=$(OMAKASEBSD_VM_POINTER=mouse OMAKASEBSD_VM_NIC=e1000e launch)
+assert_contains "$output" "-device usb-mouse,bus=vm-usb.0,id=vm-mouse "
+assert_not_contains "$output" "usb-tablet"
+assert_contains "$output" "-device e1000e,id=vm-nic,netdev=vm-net,"
+assert_not_contains "$output" "virtio-net-pci"
+
+# --- the display follows the Mac display in points, within a pixel budget -------
 output=$(OMAKASEBSD_VM_IMMERSIVE=0 launch)
-assert_contains "$output" "bochs-display,id=vm-display,xres=1920,yres=1080,vgamem=16M,"
-for pixels in '' '3024x1964;reboot' '99999x1964' '30x20'; do
-  output=$(FAKE_DISPLAY_PIXELS=$pixels launch)
+assert_contains "$output" "bochs-display,id=vm-display,xres=1512,yres=982,vgamem=16M,"
+assert_contains "$output" "Display: 1512x982, budget 2304000 pixels, 16 MiB display memory"
+for points in '' '3024x1964;reboot' '99999x1964' '30x20'; do
+  output=$(FAKE_DISPLAY_POINTS=$points launch)
   assert_contains "$output" "xres=1920,yres=1080,vgamem=16M,"
 done
-assert_contains "$(FAKE_DISPLAY_PIXELS=99999x1964 launch)" "ignoring unexpected display size"
-output=$(FAKE_DISPLAY_PIXELS=6016x3384 launch)
-assert_contains "$output" "xres=6016,yres=3384,vgamem=128M,"
+assert_contains "$(FAKE_DISPLAY_POINTS=99999x1964 launch)" "ignoring unexpected display size"
+# A large display keeps its aspect ratio within the budget.
+assert_contains "$(FAKE_DISPLAY_POINTS=3440x1440 launch)" "xres=2344,yres=982,vgamem=16M,"
+assert_contains "$(FAKE_DISPLAY_POINTS=2560x1440 launch)" "xres=2016,yres=1138,vgamem=16M,"
+assert_contains "$(FAKE_DISPLAY_POINTS=1920x1200 launch)" "xres=1920,yres=1200,vgamem=16M,"
+# The budget can be raised or lowered; the memory fits the largest display.
+output=$(FAKE_DISPLAY_POINTS='1512x982\n6016x3384' OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=33177600 launch)
+assert_contains "$output" "xres=1512,yres=982,vgamem=128M,"
+output=$(FAKE_DISPLAY_POINTS='1512x982\n6016x3384' launch)
+assert_contains "$output" "xres=1512,yres=982,vgamem=16M,"
+assert_contains "$(FAKE_DISPLAY_POINTS=1512x982 OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=307200 launch)" "xres=680,yres=446,"
 
 # --- the VM persists ---------------------------------------------------------------
 printf 'guest data' | dd of="$state/shell/disk.img" conv=notrunc 2>/dev/null
@@ -442,7 +461,9 @@ for setting in OMAKASEBSD_VM_CPUS=2 OMAKASEBSD_VM_MEMORY_MIB=1024 OMAKASEBSD_VM_
   OMAKASEBSD_VM_DISK_GIB=0 OMAKASEBSD_VM_DISK_GIB=9000 \
   'OMAKASEBSD_VM_USB_HOST=vendorid=0x05ac,romfile=/etc/hosts' 'OMAKASEBSD_VM_USB_HOST=vendorid=0x05ac -s' \
   OMAKASEBSD_VM_HVF_TRACE_LOG=relative.log OMAKASEBSD_VM_IMMERSIVE=2 OMAKASEBSD_VM_DRY_RUN=2 \
-  OMAKASEBSD_NETWORK_MODE=vmnet OMAKASEBSD_VM_DEBUG_QMP=relative.sock OMAKASEBSD_VM_DEBUG_QMP=/tmp/a,b \
+  OMAKASEBSD_NETWORK_MODE=vmnet OMAKASEBSD_VM_POINTER=absolute OMAKASEBSD_VM_POINTER=' mouse' \
+  OMAKASEBSD_VM_NIC=e1000 OMAKASEBSD_VM_NIC=rtl8139 OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=1000 OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=99999999 \
+  OMAKASEBSD_VM_DISPLAY_MAX_PIXELS=2e6 OMAKASEBSD_VM_DEBUG_QMP=relative.sock OMAKASEBSD_VM_DEBUG_QMP=/tmp/a,b \
   OMAKASEBSD_VM_PORT_FORWARDS=tcp:22:22:22; do
   launch_env=("$setting" OMAKASEBSD_VM_STATE_ROOT="$untouched")
   output=$(launch) && fail "$setting was accepted"

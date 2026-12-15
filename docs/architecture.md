@@ -25,15 +25,21 @@ QEMU runs the guest under Apple's Hypervisor framework on a `virt` machine with 
 
 | Device | QEMU | OpenBSD |
 | --- | --- | --- |
-| Display | `bochs-display`, framebuffer sized to the Mac display (full screen) or 1920x1080 (window) | `simplefb`, set up by the firmware |
-| Keyboard and pointer | `qemu-xhci`, `usb-kbd`, `usb-tablet` | `xhci`, `ukbd`, `ums` |
+| Display | `bochs-display`, sized to the main Mac display in points within a pixel budget | `simplefb`, set up by the firmware |
+| Keyboard and pointer | `qemu-xhci`, `usb-kbd`, `usb-tablet` (or `usb-mouse`) | `xhci`, `ukbd`, `ums` |
 | Disk | `virtio-blk-pci`, raw file | `vioblk` |
-| Network | `virtio-net-pci`, user-mode NAT or a bridge | `vio` |
+| Network | `virtio-net-pci` (or `e1000e`), user-mode NAT or a bridge | `vio` (or `em`) |
 | Randomness | `virtio-rng-pci` | `viornd` |
 | Memory balloon | `virtio-balloon-pci` | `viomb` |
 | Serial console | `-serial file:console.log` | `com0` |
 
-OpenBSD has no driver for `bochs-display` on arm64. The firmware's QemuVideoDxe driver sets the mode once at boot, and OpenBSD keeps that framebuffer. The window scales it; resizing the window does not change the guest's resolution.
+The guest draws on the CPU, so its framebuffer follows the main Mac display's size in points, not Retina pixels, and Cocoa scales it up. A display above the pixel budget, 1920x1200 (2,304,000 pixels) by default, is scaled down to it with its aspect ratio kept. The display reports that size as its preferred mode (EDID), and its memory fits the largest attached display at the same budget, so a guest that changes mode later still fits. `OMAKASEBSD_VM_DISPLAY_MAX_PIXELS` raises or lowers the budget.
+
+Stock OpenBSD has no driver for `bochs-display` on arm64. The firmware's QemuVideoDxe driver sets the mode at boot, and OpenBSD keeps that framebuffer. The window scales it; resizing the window does not change the guest's resolution.
+
+## Quitting
+
+Quit and the window's close button ask the guest to shut down with an ACPI power-button press, and the app quits when the guest has powered off. A guest that has not powered off within 30 seconds is stopped, and so is a paused guest; the dialog says so. **Machine → Power Down** does the same without the timeout.
 
 Stock ArmVirtQemu drives only ramfb and virtio-gpu, so `macos/build-uefi-firmware.sh` builds edk2 with QemuVideoDxe added. The variable store is 64 MiB per VM.
 

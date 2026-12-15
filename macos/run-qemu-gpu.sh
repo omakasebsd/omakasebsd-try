@@ -206,8 +206,7 @@ qemu_devices=$("$qemu_bin" -device help 2>&1) || fail "cannot inspect the bundle
 require_qemu_device() {
   [[ $qemu_devices == *"name \"$1\""* ]] || fail "the bundled QEMU does not provide $1; run make runtime"
 }
-for device in bochs-display qemu-xhci usb-kbd usb-tablet virtio-balloon-pci virtio-blk-pci \
-  virtio-net-pci virtio-rng-pci; do
+for device in bochs-display qemu-xhci usb-kbd virtio-balloon-pci virtio-blk-pci virtio-rng-pci; do
   require_qemu_device "$device"
 done
 
@@ -272,6 +271,25 @@ if [[ $keyboard != jis ]]; then
     hangul | input-method) export OMAKASEBSD_CAPS_LOCK=$caps_lock_input ;;
   esac
 fi
+
+# The pointer: an absolute USB tablet, or a relative USB mouse for guests whose
+# input stack ignores absolute events. The mouse needs the window to capture
+# the pointer (click in the window; the release key gives it back).
+case ${OMAKASEBSD_VM_POINTER:-tablet} in
+  tablet) pointer_device='usb-tablet,bus=vm-usb.0,id=vm-tablet' ;;
+  mouse) pointer_device='usb-mouse,bus=vm-usb.0,id=vm-mouse' ;;
+  *) fail "OMAKASEBSD_VM_POINTER must be tablet or mouse" ;;
+esac
+require_qemu_device "${pointer_device%%,*}"
+
+# The network card: virtio (vio(4) in OpenBSD), or an emulated Intel 82574L
+# (em(4)), slower but independent of virtio queue handling.
+case ${OMAKASEBSD_VM_NIC:-virtio} in
+  virtio) nic_model=virtio-net-pci ;;
+  e1000e) nic_model=e1000e ;;
+  *) fail "OMAKASEBSD_VM_NIC must be virtio or e1000e" ;;
+esac
+require_qemu_device "$nic_model"
 
 # Experimental host USB passthrough: usb-host properties, either a device
 # class (vendorid=0x05ac) or exact host ports. Anything else is refused rather
@@ -362,24 +380,56 @@ if [[ -n $release_key ]]; then
   cocoa_release_key=",release-key=$release_key"
 fi
 
-# The firmware sets the display mode once at boot, from the preferred size
-# the display reports, and OpenBSD keeps that framebuffer. Full screen starts
-# at the main display's size in pixels; a window starts at 1920x1080.
+# The guest draws every pixel on the CPU, so its framebuffer follows the Mac
+# display's size in points, not Retina pixels, and Cocoa scales it up. A
+# display larger than the pixel budget is scaled down to fit it, keeping its
+# aspect ratio. Fast Macs can raise the budget.
+default_display_max_pixels=2304000
+display_max_pixels=${OMAKASEBSD_VM_DISPLAY_MAX_PIXELS:-$default_display_max_pixels}
+[[ $display_max_pixels =~ ^[1-9][0-9]{5,7}$ ]] && ((display_max_pixels >= 307200 && display_max_pixels <= 33177600)) ||
+  fail "OMAKASEBSD_VM_DISPLAY_MAX_PIXELS must be a number of pixels from 307200 (640x480) to 33177600 (7680x4320)"
+
+# Prints "XRES YRES" for a display of WIDTH x HEIGHT points within the budget:
+# the width a multiple of 8, the height even.
+fit_display() {
+  awk -v w="$1" -v h="$2" -v max="$display_max_pixels" 'BEGIN {
+    s = sqrt(max / (w * h)); if (s > 1) s = 1
+    x = int(w * s / 8) * 8; y = int(h * s / 2) * 2
+    print x, y
+  }'
+}
+
+# The firmware sets the mode once at boot from the display's preferred size
+# (EDID), which is the main display's fitted size. A guest that changes mode
+# later may pick any attached display's fitted size, so the display memory
+# holds the largest of them.
 display_xres=1920 display_yres=1080
-if [[ $immersive == on ]]; then
-  display_pixels=$("$native_bridge" --host-display-pixels 2>/dev/null) || display_pixels=
-  if [[ $display_pixels =~ ^([1-9][0-9]{2,4})x([1-9][0-9]{2,4})$ ]] &&
-     ((BASH_REMATCH[1] <= 8192 && BASH_REMATCH[2] <= 8192)); then
-    display_xres=${BASH_REMATCH[1]} display_yres=${BASH_REMATCH[2]}
-  elif [[ -n $display_pixels ]]; then
-    echo "run-qemu-gpu: ignoring unexpected display size: $display_pixels" >&2
+display_largest_bytes=$((display_xres * display_yres * 4))
+display_points=$("$native_bridge" --host-display-points 2>/dev/null) || display_points=
+first_display=1
+while IFS= read -r size; do
+  [[ -n $size ]] || continue
+  if [[ $size =~ ^([1-9][0-9]{2,4})x([1-9][0-9]{2,4})$ ]] &&
+     ((BASH_REMATCH[1] <= 16384 && BASH_REMATCH[2] <= 16384)); then
+    read -r fitted_x fitted_y < <(fit_display "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}")
+    if ((first_display)); then
+      display_xres=$fitted_x display_yres=$fitted_y
+      display_largest_bytes=$((fitted_x * fitted_y * 4))
+      first_display=0
+    fi
+    ((fitted_x * fitted_y * 4 <= display_largest_bytes)) || display_largest_bytes=$((fitted_x * fitted_y * 4))
+  else
+    echo "run-qemu-gpu: ignoring unexpected display size: $size" >&2
   fi
-fi
-# The display's memory holds one 32-bit frame, in a power of two of MiB.
+done <<<"$display_points"
+read -r capped_x capped_y < <(fit_display "$display_xres" "$display_yres")
+display_xres=$capped_x display_yres=$capped_y
+# The display's memory, in a power of two of MiB.
 display_vgamem_mib=16
-while ((display_vgamem_mib * 1048576 < display_xres * display_yres * 4)); do
+while ((display_vgamem_mib * 1048576 < display_largest_bytes)); do
   display_vgamem_mib=$((display_vgamem_mib * 2))
 done
+echo "[qemu-gpu] Display: ${display_xres}x${display_yres}, budget $display_max_pixels pixels, ${display_vgamem_mib} MiB display memory" >&2
 
 open_storage
 if [[ $storage_mode == reset ]]; then
@@ -625,7 +675,7 @@ qemu_args=(
   -drive "if=pflash,format=raw,readonly=on,file=${firmware_code//,/,,}"
   -drive "if=pflash,format=raw,file=${working_vars//,/,,}"
   -netdev "$qemu_netdev"
-  -device "virtio-net-pci,id=vm-nic,netdev=vm-net,mac=$network_mac,romfile="
+  -device "$nic_model,id=vm-nic,netdev=vm-net,mac=$network_mac,romfile="
   -serial "file:${console_log//,/,,}"
   -monitor none
   -qmp "unix:$qmp_socket,server=on,wait=off"
@@ -635,7 +685,7 @@ qemu_args=(
   -display "cocoa,show-cursor=on,zoom-to-fit=on,full-screen=$full_screen,full-grab=on,immersive=$immersive,swap-opt-cmd=off$cocoa_host_keys$cocoa_media_keys$cocoa_release_key"
   -device 'qemu-xhci,id=vm-usb,streams=off'
   -device 'usb-kbd,bus=vm-usb.0,id=vm-keyboard'
-  -device 'usb-tablet,bus=vm-usb.0,id=vm-tablet'
+  -device "$pointer_device"
   -object 'rng-random,id=vm-rng,filename=/dev/urandom'
   -device 'virtio-rng-pci,rng=vm-rng'
   -device virtio-balloon-pci

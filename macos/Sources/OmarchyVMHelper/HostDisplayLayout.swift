@@ -23,7 +23,7 @@ struct HostDisplay: Equatable {
     }
 }
 
-/// The Mac's displays, for the size of the guest's first display mode.
+/// The Mac's displays, for the size of the guest's display modes.
 enum HostDisplayLayout {
     static let maximumDisplays = 4
 
@@ -37,23 +37,20 @@ enum HostDisplayLayout {
         return Array((main + others).prefix(maximumDisplays))
     }
 
-    /// The first display's size in pixels ("3024x1964"), for the guest's
-    /// first mode: the firmware sets the console's mode once at boot, so the
-    /// size has to be there before full screen reports it. "" without a
-    /// display.
-    static func pixels(_ displays: [HostDisplay], scales: [CGFloat]) -> String {
-        guard let first = chosen(displays).first, let index = displays.firstIndex(of: first),
-              index < scales.count else {
-            return ""
-        }
-        let scale = max(scales[index], 1)
-        return "\(Int((first.area.width * scale).rounded()))x\(Int((first.area.height * scale).rounded()))"
+    /// Each chosen display's size in points, one "WIDTHxHEIGHT" line per
+    /// display, the main display first. The launcher sizes the guest's
+    /// framebuffer from points, not Retina pixels, and Cocoa scales it up.
+    /// "" without a display.
+    static func points(_ displays: [HostDisplay]) -> String {
+        chosen(displays)
+            .map { "\(Int($0.area.width.rounded()))x\(Int($0.area.height.rounded()))" }
+            .joined(separator: "\n")
     }
 
     @MainActor
-    static func detectPixels() -> String {
+    static func detectPoints() -> String {
         _ = NSApplication.shared
-        return pixels(hostDisplays(), scales: NSScreen.screens.map(\.backingScaleFactor))
+        return points(hostDisplays())
     }
 
     /// Full screen on the built-in panel stays below the camera strip, so its

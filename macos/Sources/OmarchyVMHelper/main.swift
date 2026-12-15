@@ -5,7 +5,7 @@ import Foundation
 private var terminationSignalSources: [DispatchSourceSignal] = []
 
 private func usage() -> Never {
-    fputs("Usage: omakasebsd-vm-helper --run-qemu [--ephemeral | --reset-storage | --reset-storage-only] [GUEST_DIR] | --copy-vm SOURCE EMPTY_DESTINATION | --trash-vm SOURCE CONFIRMED_IDENTITY | --host-keyboard-geometry | --host-caps-lock-input | --host-display-pixels | --wait-for-qmp QEMU_PID SOCKET | --sparsify DISK | --bridge-network-link QEMU_PID QMP_SOCKET STATUS_FILE | --bridge-command-super QEMU_PID QMP_SOCKET\n", stderr)
+    fputs("Usage: omakasebsd-vm-helper --run-qemu [--ephemeral | --reset-storage | --reset-storage-only] [GUEST_DIR] | --copy-vm SOURCE EMPTY_DESTINATION | --trash-vm SOURCE CONFIRMED_IDENTITY | --host-keyboard-geometry | --host-caps-lock-input | --host-display-points | --wait-for-qmp QEMU_PID SOCKET | --sparsify DISK | --bridge-network-link QEMU_PID QMP_SOCKET STATUS_FILE | --bridge-command-super QEMU_PID QMP_SOCKET\n", stderr)
     exit(64)
 }
 
@@ -118,9 +118,9 @@ do {
         exit(0)
     }
 
-    if arguments.first == "--host-display-pixels" {
+    if arguments.first == "--host-display-points" {
         guard arguments.count == 1 else { usage() }
-        print(MainActor.assumeIsolated { HostDisplayLayout.detectPixels() })
+        print(MainActor.assumeIsolated { HostDisplayLayout.detectPoints() })
         exit(0)
     }
 

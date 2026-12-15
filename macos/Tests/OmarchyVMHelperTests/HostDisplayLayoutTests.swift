@@ -12,21 +12,21 @@ struct HostDisplayLayoutTests {
         HostDisplay(frame: CGRect(x: x, y: y, width: 2560, height: 1440), isBuiltin: false, isMain: main)
     }
 
-    @Test("the first display's pixels come from its points and backing scale, the main display first")
-    func pixels() {
+    @Test("every display's points, the main display first, then left to right")
+    func points() {
         let external = external(x: 1512, y: 0)
-        #expect(HostDisplayLayout.pixels([external, panel], scales: [1, 2]) == "3024x1964")
-        #expect(HostDisplayLayout.pixels([external], scales: [1]) == "2560x1440")
-        #expect(HostDisplayLayout.pixels([external, panel], scales: [1, 2]) == "3024x1964")
-        #expect(HostDisplayLayout.pixels([panel], scales: [0]) == "1512x982")
-        #expect(HostDisplayLayout.pixels([], scales: []) == "")
-        #expect(HostDisplayLayout.pixels([panel], scales: []) == "")
+        #expect(HostDisplayLayout.points([external, panel]) == "1512x982\n2560x1440")
+        #expect(HostDisplayLayout.points([external]) == "2560x1440")
+        let notched = HostDisplay(frame: panel.frame, isBuiltin: true, isMain: true, topInset: 38)
+        #expect(HostDisplayLayout.points([notched]) == "1512x944")
+        #expect(HostDisplayLayout.points([]) == "")
     }
 
-    @Test("the live size is WIDTHxHEIGHT, or nothing without a display")
+    @Test("the live sizes are WIDTHxHEIGHT lines, or nothing without a display")
     @MainActor
     func detected() {
-        let detected = HostDisplayLayout.detectPixels()
-        #expect(detected.isEmpty || detected.range(of: "^[0-9]{1,5}x[0-9]{1,5}$", options: .regularExpression) != nil)
+        let detected = HostDisplayLayout.detectPoints()
+        #expect(detected.isEmpty || detected.range(
+            of: "^[0-9]{1,5}x[0-9]{1,5}(\n[0-9]{1,5}x[0-9]{1,5}){0,3}$", options: .regularExpression) != nil)
     }
 }

@@ -73,7 +73,7 @@ grep -Fq 'hostbus out of range (exact bus 0 matching)' \
 
 # `open` hands the app the launchd environment, so the wrapper must forward the
 # opt-in explicitly or `make run` would silently ignore it.
-grep -Fxq 'for name in OMAKASEBSD_VM_USB_HOST OMAKASEBSD_VM_DEBUG_QMP; do' \
+grep -Fxq 'for name in OMAKASEBSD_VM_USB_HOST OMAKASEBSD_VM_DEBUG_QMP OMAKASEBSD_VM_POINTER OMAKASEBSD_VM_NIC \' \
   "$wrapper" || {
   fail 'the development wrapper must forward the passthrough opt-in'
 }
