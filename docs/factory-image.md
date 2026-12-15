@@ -57,7 +57,7 @@ A release app does not carry the image. `build-app.sh --production --factory-dow
 }
 ```
 
-The app downloads the parts into `~/Library/Caches`, checks each part and the whole image, and then continues as with a bundled image. No release or download URL exists yet: a release build cannot get an image today.
+The app downloads the parts into `~/Library/Caches`, checks each part and the whole image, and then continues as with a bundled image. The image of a release is an asset of that release on GitHub.
 
 ## A local image in a dev build
 

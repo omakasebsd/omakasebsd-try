@@ -6,7 +6,7 @@
 
 Try OmakaseBSD is a Mac app that runs OmakaseBSD, an opinionated OpenBSD distribution, with its Omarchy desktop (Hyprland) in a virtual machine on an Apple Silicon Mac. It is a fork of [Try Omarchy](https://github.com/omacom/try-omarchy) by Eduardo Martinez. The launcher, the patched QEMU runtime and the VM storage come from there. The Linux guest and its Mac integrations do not.
 
-Status: early development. There is no release and no downloadable image yet: you build the app with a factory image you made yourself (see below).
+Status: early development. The first preview is on the [releases page](https://github.com/omakasebsd/omakasebsd-try/releases): download `TryOmakaseBSD.dmg`, and the app fetches the OmakaseBSD image on its first launch. The app is not signed with an Apple Developer ID, so macOS asks you to allow it under System Settings > Privacy & Security > Open Anyway. To build it yourself, see below.
 
 ## What it does
 
@@ -26,7 +26,7 @@ Not there yet:
 
 - No clipboard sharing, audio, camera or shared folder: OpenBSD has no drivers for the devices they need.
 - No GPU acceleration; the desktop is drawn in software.
-- No hosted factory image. A release build is meant to download the image on first launch (`--factory-download-url`, see [docs/factory-image.md](docs/factory-image.md)), but nothing is hosted, so only development builds with a local image work.
+- No signature from an Apple Developer ID and no notarization, and the app does not update itself.
 
 ## Build and run
 
