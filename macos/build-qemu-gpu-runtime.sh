@@ -99,6 +99,7 @@ qemu-cocoa-host-shortcuts.patch 4b86b2a182595c7d8d3722d008f4cf823ddcab0688f28640
 qemu-cocoa-release-key.patch d82f09081a86a4cc653db64bc50be5554576b92c77ff22bccae5b95e1498b16d
 qemu-cocoa-without-opengl.patch 1b8e6dea966819eaa8a00f7c557630f91cee22dce5ff7b82dfbe0bdf3d07caf2
 qemu-omakasebsd-identity.patch b0b8d81bccf66a2e5b7fc0afd2a9aedac5fb88ba4ce0831b6a59a9c827fc44d7
+qemu-cocoa-quit-powers-down.patch 9a21327a8b3eeb3550009fe446174cba2498a4693455a52ff210923323bffb5b
 EOF
 }
 

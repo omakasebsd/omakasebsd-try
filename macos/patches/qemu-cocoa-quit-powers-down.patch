@@ -1,0 +1,117 @@
+From: Try OmakaseBSD contributors
+Subject: [PATCH] cocoa: power the guest down on quit
+
+Applies after qemu-omakasebsd-identity.patch.
+
+Quit and the window's close button stopped the VM at once, which left
+the guest's file systems unclean. They now ask whether to shut down,
+send the guest an ACPI power-button press (system_powerdown) and let
+QEMU exit when the guest powers off. A guest that has not powered off
+within 30 seconds is stopped. A paused guest cannot react, so quitting
+it still stops it, after saying so.
+
+diff --git a/ui/cocoa.m b/ui/cocoa.m
+index 1ca8eb3..3648c15 100644
+--- a/ui/cocoa.m
++++ b/ui/cocoa.m
+@@ -3386,6 +3386,10 @@ - (void) raiseAllButtons
+     QemuCocoaAppController
+  ------------------------------------------------------
+ */
++#define QUIT_POWERDOWN_SECONDS 30
++static bool quit_powering_down;
++static bool quit_stops_now;
++
+ @interface QemuCocoaAppController : NSObject
+                                        <NSWindowDelegate, NSApplicationDelegate>
+ {
+@@ -3403,6 +3407,7 @@ - (void)powerDownQEMU:(id)sender;
+ - (void)ejectDeviceMedia:(id)sender;
+ - (void)changeDeviceMedia:(id)sender;
+ - (BOOL)verifyQuit;
++- (void)powerDownForQuit;
+ - (void)openDocumentation:(NSString *)filename;
+ - (IBAction) do_about_menu_item: (id) sender;
+ - (void)adjustSpeed:(id)sender;
+@@ -3561,7 +3566,32 @@ - (NSApplicationTerminateReply)applicationShouldTerminate:
+                                                          (NSApplication *)sender
+ {
+     COCOA_DEBUG("QemuCocoaAppController: applicationShouldTerminate\n");
+-    return [self verifyQuit];
++    if (quit_stops_now) {
++        return NSTerminateNow;
++    }
++    if ([self verifyQuit]) {
++        return NSTerminateNow;
++    }
++    return NSTerminateCancel;
++}
++
++/*
++ * Quitting powers the guest down the way its power button does, so it can
++ * unmount its file systems; QEMU exits when the guest powers off. A guest
++ * that has not finished in QUIT_POWERDOWN_SECONDS is stopped.
++ */
++- (void)powerDownForQuit
++{
++    quit_powering_down = true;
++    with_bql(^{
++        qmp_system_powerdown(NULL);
++    });
++    [NSTimer scheduledTimerWithTimeInterval:QUIT_POWERDOWN_SECONDS
++                                    repeats:NO
++                                      block:^(NSTimer *timer) {
++        quit_stops_now = true;
++        [NSApp terminate:nil];
++    }];
+ }
+ 
+ /* The guest's size, the scale and the window's level follow the window's geometry. */
+@@ -3971,19 +4001,40 @@ - (void)changeDeviceMedia:(id)sender
+     }
+ }
+ 
+-/* Verifies if the user really wants to quit */
++/*
++ * Asks how to quit. Returns YES to stop the VM at once; starts a power-down
++ * and returns NO when the guest is asked to shut down, or on Cancel.
++ */
+ - (BOOL)verifyQuit
+ {
++    NSString *name = cocoa_product_name();
++    bool running = bool_with_bql(^{
++        return runstate_is_running();
++    });
+     NSAlert *alert = [NSAlert new];
+     [alert autorelease];
+-    [alert setMessageText: [NSString stringWithFormat:@"Are you sure you want to quit %@?", cocoa_product_name()]];
++    if (!running) {
++        [alert setMessageText: [NSString stringWithFormat:@"Stop %@?", name]];
++        [alert setInformativeText: @"The VM is paused, so it cannot shut down by itself. Stopping it now is like pulling the plug: unsaved data in the VM can be lost."];
++        [alert addButtonWithTitle: @"Cancel"];
++        [alert addButtonWithTitle: @"Stop"];
++        return [alert runModal] == NSAlertSecondButtonReturn;
++    }
++    if (quit_powering_down) {
++        [alert setMessageText: [NSString stringWithFormat:@"%@ is shutting down", name]];
++        [alert setInformativeText: [NSString stringWithFormat:@"It will be stopped if it has not finished within %d seconds. Stopping it now is like pulling the plug: unsaved data in the VM can be lost.", QUIT_POWERDOWN_SECONDS]];
++        [alert addButtonWithTitle: @"Wait"];
++        [alert addButtonWithTitle: @"Stop Now"];
++        return [alert runModal] == NSAlertSecondButtonReturn;
++    }
++    [alert setMessageText: [NSString stringWithFormat:@"Shut down %@?", name]];
++    [alert setInformativeText: [NSString stringWithFormat:@"%@ is asked to shut down, as when you press its power button, and the app quits when it has. If it has not finished within %d seconds, it is stopped.", name, QUIT_POWERDOWN_SECONDS]];
++    [alert addButtonWithTitle: @"Shut Down"];
+     [alert addButtonWithTitle: @"Cancel"];
+-    [alert addButtonWithTitle: @"Quit"];
+-    if([alert runModal] == NSAlertSecondButtonReturn) {
+-        return YES;
+-    } else {
+-        return NO;
++    if ([alert runModal] == NSAlertFirstButtonReturn) {
++        [self powerDownForQuit];
+     }
++    return NO;
+ }
+ 
+ /* The action method for the About menu item */

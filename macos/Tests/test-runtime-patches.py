@@ -33,10 +33,11 @@ class RuntimePatchTests(unittest.TestCase):
 
     def test_the_omakasebsd_patches_come_last(self) -> None:
         names = [name for name, _ in table("qemu_patches")]
-        self.assertEqual(names[-2:], ["qemu-cocoa-without-opengl.patch", "qemu-omakasebsd-identity.patch"])
+        self.assertEqual(names[-3:], ["qemu-cocoa-without-opengl.patch", "qemu-omakasebsd-identity.patch",
+                                      "qemu-cocoa-quit-powers-down.patch"])
         self.assertLess(names.index("qemu-cocoa-full-grab-focus.patch"), names.index("qemu-cocoa-full-grab-reenable.patch"))
         self.assertLess(names.index("qemu-hvf-free-page-reclaim.patch"), names.index("qemu-hvf-mapped-sections.patch"))
-        self.assertEqual(names.index("qemu-cocoa-release-key.patch"), len(names) - 3)
+        self.assertEqual(names.index("qemu-cocoa-release-key.patch"), len(names) - 4)
 
     def test_no_virgl_audio_or_9p(self) -> None:
         names = " ".join(name for name, _ in table("qemu_patches"))
