@@ -28,9 +28,11 @@ enum AppVersion {
     static func label(info: [String: Any]) -> String {
         let shortVersion = info["CFBundleShortVersionString"] as? String
         let describe = info["TryOmakaseBSDBuildDescribe"] as? String
-        if let shortVersion, let describe, describe == "v\(shortVersion)" {
+        if let shortVersion, let describe, describe == "omakasebsd-v\(shortVersion)" {
             return "Version \(shortVersion)"
         }
-        return describe.map { "Development build · \($0)" } ?? "Development build"
+        let parts = [shortVersion, describe.map { "(\($0))" }].compactMap { $0 }
+        return (["Development build"] + (parts.isEmpty ? [] : [parts.joined(separator: " ")]))
+            .joined(separator: " · ")
     }
 }

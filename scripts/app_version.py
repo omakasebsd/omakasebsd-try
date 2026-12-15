@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 
+TAG_PREFIX = "omakasebsd-v"
+
 
 def build_version(root: Path) -> dict[str, str] | None:
     def git(*arguments: str) -> str:
@@ -26,16 +28,20 @@ def build_version(root: Path) -> dict[str, str] | None:
     if inside != "true":
         return None
 
-    describe = git("describe", "--tags", "--match", "v[0-9]*", "--always")
+    # Only our own release tags count; the history also carries Try Omarchy's
+    # v* tags.
+    describe = git("describe", "--tags", "--match", f"{TAG_PREFIX}[0-9]*", "--always")
     # Unlike `git describe --dirty`, status also detects untracked source files.
     if git("status", "--porcelain", "--untracked-files=all"):
         describe += "-dirty"
-    release = re.fullmatch(r"v([0-9]+\.[0-9]+\.[0-9]+)", describe)
-    return {
-        "CFBundleShortVersionString": release.group(1) if release else "0.0.0",
+    version = {
         "CFBundleVersion": git("rev-list", "--count", "HEAD"),
         "TryOmakaseBSDBuildDescribe": describe,
     }
+    release = re.fullmatch(re.escape(TAG_PREFIX) + r"([0-9]+\.[0-9]+\.[0-9]+)", describe)
+    if release:
+        version["CFBundleShortVersionString"] = release.group(1)
+    return version
 
 
 def main() -> None:
@@ -51,9 +57,9 @@ def main() -> None:
         if version and version["TryOmakaseBSDBuildDescribe"].endswith("-dirty"):
             raise ValueError("the worktree must be clean before building a signed app")
         if not version or re.fullmatch(
-            r"v[0-9]+\.[0-9]+\.[0-9]+", version["TryOmakaseBSDBuildDescribe"]
+            re.escape(TAG_PREFIX) + r"[0-9]+\.[0-9]+\.[0-9]+", version["TryOmakaseBSDBuildDescribe"]
         ) is None:
-            raise ValueError("HEAD must carry an exact vX.Y.Z release tag")
+            raise ValueError(f"HEAD must carry an exact {TAG_PREFIX}X.Y.Z release tag")
     elif version is None:
         print(
             f"warning: {args.root} is not a git checkout; "

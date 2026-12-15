@@ -66,47 +66,54 @@ class AppVersionTests(unittest.TestCase):
             self.assertIn(expected_error, result.stderr)
 
     def test_tagged_release_and_ignored_build_outputs(self) -> None:
-        self.git("tag", "-a", "v1.2.3", "-m", "Release")
+        self.git("tag", "-a", "omakasebsd-v1.2.3", "-m", "Release")
         (self.root / ".build").mkdir()
         (self.root / ".build/output").write_text("ignored build output")
         value = self.stamp()
         self.assertEqual("1.2.3", value["CFBundleShortVersionString"])
         self.assertEqual("1", value["CFBundleVersion"])
-        self.assertEqual("v1.2.3", value["TryOmakaseBSDBuildDescribe"])
+        self.assertEqual("omakasebsd-v1.2.3", value["TryOmakaseBSDBuildDescribe"])
         self.preflight()
 
     def test_untracked_source_is_dirty_until_committed(self) -> None:
-        self.git("tag", "v1.2.3")
+        self.git("tag", "omakasebsd-v1.2.3")
         (self.root / "added.swift").write_text("// untracked app source\n")
         for staged in (False, True):
             with self.subTest(staged=staged):
                 if staged:
                     self.git("add", "added.swift")
                 value = self.stamp()
-                self.assertEqual("0.0.0", value["CFBundleShortVersionString"])
-                self.assertEqual("v1.2.3-dirty", value["TryOmakaseBSDBuildDescribe"])
+                self.assertEqual("0.4.0", value["CFBundleShortVersionString"])
+                self.assertEqual("omakasebsd-v1.2.3-dirty", value["TryOmakaseBSDBuildDescribe"])
                 self.preflight("worktree must be clean")
         self.git("commit", "-qm", "Add source")
         value = self.stamp()
-        self.assertEqual("0.0.0", value["CFBundleShortVersionString"])
+        self.assertEqual("0.4.0", value["CFBundleShortVersionString"])
         self.assertEqual("2", value["CFBundleVersion"])
-        self.assertRegex(value["TryOmakaseBSDBuildDescribe"], r"^v1\.2\.3-1-g[0-9a-f]+$")
+        self.assertRegex(value["TryOmakaseBSDBuildDescribe"], r"^omakasebsd-v1\.2\.3-1-g[0-9a-f]+$")
         self.preflight("HEAD must carry an exact")
 
     def test_modified_tracked_source_is_dirty(self) -> None:
-        self.git("tag", "v1.2.3")
+        self.git("tag", "omakasebsd-v1.2.3")
         self.source.write_text("// modified source\n")
         value = self.stamp()
-        self.assertEqual("0.0.0", value["CFBundleShortVersionString"])
-        self.assertEqual("v1.2.3-dirty", value["TryOmakaseBSDBuildDescribe"])
+        self.assertEqual("0.4.0", value["CFBundleShortVersionString"])
+        self.assertEqual("omakasebsd-v1.2.3-dirty", value["TryOmakaseBSDBuildDescribe"])
         self.preflight("worktree must be clean")
 
     def test_untagged_and_non_release_tags(self) -> None:
-        self.assertEqual("0.0.0", self.stamp()["CFBundleShortVersionString"])
+        self.assertEqual("0.4.0", self.stamp()["CFBundleShortVersionString"])
         self.preflight("HEAD must carry an exact")
-        self.git("tag", "v1foo")
-        self.assertEqual("0.0.0", self.stamp()["CFBundleShortVersionString"])
+        self.git("tag", "omakasebsd-v1foo")
+        self.assertEqual("0.4.0", self.stamp()["CFBundleShortVersionString"])
         self.preflight("HEAD must carry an exact")
+
+    def test_upstream_tags_are_ignored(self) -> None:
+        self.git("tag", "-a", "v1.5.0", "-m", "Try Omarchy release")
+        value = self.stamp()
+        self.assertEqual("0.4.0", value["CFBundleShortVersionString"])
+        self.assertRegex(value["TryOmakaseBSDBuildDescribe"], r"^[0-9a-f]{7,}$")
+        self.preflight("HEAD must carry an exact omakasebsd-v")
 
     def test_source_archive_keeps_plist_but_cannot_be_released(self) -> None:
         shutil.rmtree(self.root / ".git")
