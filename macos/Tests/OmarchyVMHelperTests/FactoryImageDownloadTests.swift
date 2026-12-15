@@ -508,6 +508,27 @@ struct FactoryImagePreparationTests {
         #expect(FactoryImagePreparation.plan(manifest: manifest, bundlesImage: false, stateRoot: root, sharedFactory: nil) == .ready(image: image))
     }
 
+    @Test("a VM made from an older factory launches without downloading the new one")
+    func olderFactoryVM() throws {
+        let manifest = try manifest()
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let factory = root.appendingPathComponent("shell-factory", isDirectory: true)
+        try FileManager.default.createDirectory(at: factory, withIntermediateDirectories: true)
+        try Data().write(to: FactoryImageStore.factoryDiskURL(in: factory, identity: String(repeating: "a", count: 64)))
+        try Data().write(to: root.appendingPathComponent("shell/disk.img"))
+        #expect(FactoryImagePreparation.plan(manifest: manifest, bundlesImage: false, stateRoot: root, sharedFactory: nil) == .ready(image: nil))
+    }
+
+    @Test("the storage folder is left out of backups")
+    func backupExclusion() throws {
+        let root = try root()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let factory = root.appendingPathComponent("shell-factory", isDirectory: true)
+        try FactoryImageStore.prepareDirectory(factory, mayCreateRoot: false)
+        #expect(try root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+    }
+
     @Test("a disposable VM downloads into the storage folder it clones from")
     func sharedFactory() throws {
         let manifest = try manifest()

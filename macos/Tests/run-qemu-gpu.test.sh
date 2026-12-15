@@ -492,6 +492,20 @@ rm -f "$state/shell-factory/$sha.img"
 launch_env=()
 output=$(launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
 assert_not_contains "$output" "Launch phase: preparing"
+# A VM made from an older factory keeps its own disk: a newer app neither
+# replaces it nor needs the new image, and leaves the old factory disk alone.
+older=$test_root/older
+old_sha=$(printf 'older factory' | shasum -a 256 | cut -d' ' -f1)
+mkdir -p "$older/shell" "$older/shell-factory"
+printf 'older guest' >"$older/shell/disk.img"
+printf 'older factory' >"$older/shell-factory/$old_sha.img"
+printf '{"format":1,"kind":"omakasebsd-vm","factory":"%s","created":"2026-01-01T00:00:00Z"}\n' "$old_sha" >"$older/shell/vm.json"
+launch_env=(OMAKASEBSD_VM_STATE_ROOT="$older")
+output=$(launch) || { printf "%s\n" "$output" >&2; fail "a VM from an older factory did not launch"; }
+assert_not_contains "$output" "Launch phase: preparing"
+[[ $(head -c 11 "$older/shell/disk.img") == 'older guest' && -f $older/shell-factory/$old_sha.img &&
+  ! -e $older/shell-factory/$sha.img ]] || fail "a VM from an older factory was changed"
+grep -q "\"factory\":\"$old_sha\"" "$older/shell/vm.json" || fail "the VM's factory record was rewritten"
 fresh="$test_root/fresh"
 launch_env=(OMAKASEBSD_VM_STATE_ROOT="$fresh")
 output=$(launch) && fail "a new VM was created without the factory image"
