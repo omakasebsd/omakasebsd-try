@@ -203,6 +203,8 @@ private struct HomePane: View {
                 }
                 .padding(.vertical, 14)
                 .padding(.horizontal, 8)
+            } footer: {
+                SectionNote("OmakaseBSD starts with the screen locked. The user is omakase, and so is the password.")
             }
 
             if !state.getStartedPermissions.isEmpty {

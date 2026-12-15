@@ -25,23 +25,27 @@ QEMU runs the guest under Apple's Hypervisor framework on a `virt` machine with 
 
 | Device | QEMU | OpenBSD |
 | --- | --- | --- |
-| Display | `bochs-display`, sized to the main Mac display in points within a pixel budget | `simplefb`, set up by the firmware |
+| Display | `bochs-display`, sized to the main Mac display in points within a pixel budget | `bochsdrm` in the OmakaseBSD image's kernel; `simplefb` in stock OpenBSD |
 | Keyboard and pointer | `qemu-xhci`, `usb-kbd`, `usb-tablet` (or `usb-mouse`) | `xhci`, `ukbd`, `ums` |
 | Disk | `virtio-blk-pci`, raw file | `vioblk` |
-| Network | `virtio-net-pci` (or `e1000e`), user-mode NAT or a bridge | `vio` (or `em`) |
+| Network | `e1000e` (or `virtio-net-pci`), user-mode NAT or a bridge | `em` (or `vio`) |
 | Randomness | `virtio-rng-pci` | `viornd` |
 | Memory balloon | `virtio-balloon-pci` | `viomb` |
 | Serial console | `-serial file:console.log` | `com0` |
 
 The guest draws on the CPU, so its framebuffer follows the main Mac display's size in points, not Retina pixels, and Cocoa scales it up. A display above the pixel budget, 1920x1200 (2,304,000 pixels) by default, is scaled down to it with its aspect ratio kept. The display reports that size as its preferred mode (EDID), and its memory fits the largest attached display at the same budget, so a guest that changes mode later still fits. `OMAKASEBSD_VM_DISPLAY_MAX_PIXELS` raises or lowers the budget.
 
-Stock OpenBSD has no driver for `bochs-display` on arm64. The firmware's QemuVideoDxe driver sets the mode at boot, and OpenBSD keeps that framebuffer. The window scales it; resizing the window does not change the guest's resolution.
+The firmware's QemuVideoDxe driver sets the preferred mode at boot. Stock OpenBSD has no driver for `bochs-display` on arm64 and keeps that framebuffer as its console. The OmakaseBSD image's kernel adds `bochsdrm`, a KMS driver, so Hyprland has a DRM device; Mesa renders in software (llvmpipe). The window scales the guest's screen; resizing the window does not change the guest's resolution.
+
+Stock ArmVirtQemu drives only ramfb and virtio-gpu, so `macos/build-uefi-firmware.sh` builds edk2 with QemuVideoDxe added. The variable store is 64 MiB per VM.
+
+The network card is `e1000e`: OpenBSD's `vio` stalled under a long inbound stream (QEMU: "Guest moved used index", the guest: "device needs reset"), and `em` did not. `OMAKASEBSD_VM_NIC=virtio` selects `virtio-net-pci`.
+
+A guest reboot is a reset inside QEMU (`-action reboot=reset`): QEMU keeps running, and the app sees no exit. Powering the guest off ends QEMU.
 
 ## Quitting
 
 Quit and the window's close button ask the guest to shut down with an ACPI power-button press, and the app quits when the guest has powered off. A guest that has not powered off within 30 seconds is stopped, and so is a paused guest; the dialog says so. **Machine → Power Down** does the same without the timeout.
-
-Stock ArmVirtQemu drives only ramfb and virtio-gpu, so `macos/build-uefi-firmware.sh` builds edk2 with QemuVideoDxe added. The variable store is 64 MiB per VM.
 
 ## VM storage
 

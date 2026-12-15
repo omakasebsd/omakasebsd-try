@@ -4,30 +4,40 @@
 
 <h1 align="center">Try OmakaseBSD</h1>
 
-Try OmakaseBSD is a Mac app that runs OmakaseBSD, an opinionated OpenBSD distribution, in a virtual machine on an Apple Silicon Mac. It is a fork of [Try Omarchy](https://github.com/omacom/try-omarchy) by Eduardo Martinez. The launcher, the patched QEMU runtime and the VM storage come from there. The Linux guest and its Mac integrations do not.
+Try OmakaseBSD is a Mac app that runs OmakaseBSD, an opinionated OpenBSD distribution, with its Omarchy desktop (Hyprland) in a virtual machine on an Apple Silicon Mac. It is a fork of [Try Omarchy](https://github.com/omacom/try-omarchy) by Eduardo Martinez. The launcher, the patched QEMU runtime and the VM storage come from there. The Linux guest and its Mac integrations do not.
 
-Status: early development. There is no release yet. The factory image is a stock OpenBSD 8.0/arm64 install built locally with `scripts/make-openbsd-test-image.sh`.
+Status: early development. There is no release and no downloadable image yet: you build the app with a factory image you made yourself (see below).
 
 ## What it does
 
-- Runs OpenBSD/arm64 under Apple's Hypervisor framework at native CPU speed.
-- Shows the OpenBSD console in a Cocoa window or in full screen.
+- Runs OmakaseBSD/arm64 under Apple's Hypervisor framework at native CPU speed and shows its desktop in a window or in full screen.
 - Creates a persistent VM from a factory disk image and keeps its disk between launches. A disposable VM and a factory reset are in the launcher.
 - Port forwarding (SSH included), bridged networking and USB passthrough (experimental).
 - Command works as Super once you grant Accessibility. Mac keyboard layouts are mapped.
+- Quitting the app shuts OmakaseBSD down cleanly.
 
-The guest has a USB keyboard and tablet, a `bochs-display` framebuffer, and virtio block, network, random and balloon devices. There is no clipboard, audio, camera, shared folder or GPU acceleration: OpenBSD has no drivers for the devices those need.
+The desktop starts with the screen locked. **The user is `omakase` and the password is `omakase`**, the same in every copy of the image; it is also the password `doas` asks for.
+
+The guest has a USB keyboard and tablet, a `bochs-display` screen, an Intel `e1000e` network card, and virtio block, random and balloon devices. The image's kernel adds a display driver for `bochs-display`, and Mesa draws the desktop on the CPU.
+
+Not there yet:
+
+- No clipboard sharing, audio, camera or shared folder: OpenBSD has no drivers for the devices they need.
+- No GPU acceleration; the desktop is drawn in software.
+- The guest's resolution is set at launch from the Mac's display and does not follow the window when it is resized.
+- No hosted factory image. A release build is meant to download the image on first launch (`--factory-download-url`, see [docs/factory-image.md](docs/factory-image.md)), but nothing is hosted, so only development builds with a local image work.
+- The image's first boot grows the root filesystem to the VM's disk size and restarts once. With the current image that step panics the guest kernel; see [docs/factory-image.md](docs/factory-image.md).
 
 ## Build and run
 
 You need an Apple Silicon Mac with macOS 15 or newer, Xcode, and Homebrew's `meson`, `ninja`, `pkg-config` and `zstd`. Docker is not used.
 
 ```sh
-make build FACTORY_IMAGE=/path/to/omakasebsd.img.zst   # or a raw .img
+make build FACTORY_IMAGE=/path/to/omakasebsd-try80.img.zst   # or a raw .img
 make run
 ```
 
-`FACTORY_IMAGE` can also be set in `local.mk`. Without it, `make` uses the newest `.build/factory/*.img.zst`. The image contract is in [docs/factory-image.md](docs/factory-image.md). `make help` lists the other targets.
+The image is built in the [OmakaseBSD repository](https://github.com/omakasebsd/omakasebsd), on its `try-arm64` branch, by `build/try-image.sh` in an OpenBSD/arm64 VM (its `try/README.md`). `FACTORY_IMAGE` can also be set in `local.mk`. Without it, `make` uses the newest `.build/factory/*.img.zst`. The image contract is in [docs/factory-image.md](docs/factory-image.md). `make help` lists the other targets.
 
 ## Docs
 

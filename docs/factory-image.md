@@ -7,11 +7,17 @@ The factory image is the disk every new VM starts from. The app copies it once i
 - A raw disk image, not qcow2, a whole number of 512-byte sectors.
 - A GPT partition table with an EFI system partition. The firmware is edk2 for QEMU's `virt` machine, so the ESP must hold a removable-media loader at `\EFI\BOOT\BOOTAA64.EFI`. OpenBSD's installer puts its own there.
 - The OpenBSD console on the framebuffer: `set tty fb0` in `/etc/boot.conf`. The VM's serial port goes to `console.log` in the storage folder, not to the window.
-- The display's preferred mode (EDID) is the fitted size of the main Mac display, 1920x1200 pixels at most by default ([architecture](architecture.md#the-virtual-hardware)).
-- Drivers the guest uses: `vioblk` for the disk, `vio` for the network (DHCP), or `em` when the launcher uses `e1000e`, `viornd`, `viomb`, and `xhci` with `ukbd` and `ums` for the keyboard and the tablet or mouse. The display is the firmware's framebuffer (`simplefb`), set up from a `bochs-display`.
-- Any size. The VM's disk is a sparse file of the image's size. The `OMAKASEBSD_VM_DISK_GIB` setting makes it larger, but nothing grows the partitions; the guest has to do that.
+- The display's preferred mode (EDID) is the fitted size of the main Mac display, 1920x1200 pixels at most by default ([architecture](architecture.md#the-virtual-hardware)). The size is fixed for the VM's run.
+- Drivers the guest uses: `vioblk` for the disk, `em` for the network (DHCP), or `vio` with `OMAKASEBSD_VM_NIC=virtio`, `viornd`, `viomb`, and `xhci` with `ukbd` and `ums` for the keyboard and the tablet or mouse. Stock OpenBSD drives the display only as the firmware's framebuffer (`simplefb`); a desktop needs a kernel with a driver for `bochs-display`.
+- Any size. The VM's disk is a sparse file of the image's size, made larger by the launcher's disk setting (64 GiB by default, `OMAKASEBSD_VM_DISK_GIB`). Nothing in the launcher touches the partitions; the guest grows its own.
 
-`scripts/make-openbsd-test-image.sh` builds such a disk from the stock OpenBSD 8.0/arm64 installer: 8 GiB, user `omakase`, sshd on.
+## The OmakaseBSD image
+
+The image the app is made for is built in the [OmakaseBSD repository](https://github.com/omakasebsd/omakasebsd), branch `try-arm64`, by `build/try-image.sh` in an OpenBSD/arm64 VM; its `try/README.md` says what is in it. It is OpenBSD 8.0/arm64 with the OmakaseBSD desktop (Omarchy on Hyprland), a kernel that adds `bochsdrm(4)` for the display, and a 16 GiB disk: an EFI system partition, 2 GiB of swap and `/`. The user `omakase` logs in on the console without a prompt and the desktop comes up locked; the password is `omakase`.
+
+On the first boot on a larger disk, `/sbin/mount_growfs` in the image moves the end of the OpenBSD partition to the end of the disk, grows `/` and restarts the guest once. The restart is a guest reset; QEMU keeps running and the app does not see it. With the image of 15 December 2026 (compressed sha256 `ec964c93…afbc`) this step panics the kernel: after `growfs`, `fsck_ffs` reloads the mounted root and the kernel faults in `ffs_reload_vnode` ("attempt to access user address 0x200 from EL1"). It happened on 32 and 64 GiB disks. Typing `boot reboot` at the `ddb>` prompt goes on to a working desktop with `/` grown. The fix belongs in the image (no `fsck_ffs` on the mounted root before the restart). Only a VM whose disk setting is 16 GiB, the image's size, skips the step.
+
+`scripts/make-openbsd-test-image.sh` builds a plain test disk from the stock OpenBSD 8.0/arm64 installer: 8 GiB, console only, user `omakase`, sshd on. It has a network configuration for `vio0` only, so use it with `OMAKASEBSD_VM_NIC=virtio`.
 
 ## What the app carries
 
@@ -51,7 +57,7 @@ A release app does not carry the image. `build-app.sh --production --factory-dow
 }
 ```
 
-The app downloads the parts into `~/Library/Caches`, checks each part and the whole image, and then continues as with a bundled image. No release or download URL exists yet.
+The app downloads the parts into `~/Library/Caches`, checks each part and the whole image, and then continues as with a bundled image. No release or download URL exists yet: a release build cannot get an image today.
 
 ## A local image in a dev build
 
