@@ -72,7 +72,7 @@ enum ApplicationHelpLink: Int, CaseIterable {
     var url: URL {
         switch self {
         case .usage: URL(string: "https://omakasebsd.org/")!
-        case .reportIssue: URL(string: "https://github.com/omakasebsd/omakasebsd/issues")!
+        case .reportIssue: URL(string: "https://github.com/omakasebsd/omakasebsd-try/issues")!
         }
     }
 }
