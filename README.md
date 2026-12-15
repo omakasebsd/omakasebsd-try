@@ -20,6 +20,8 @@ The desktop starts with the screen locked. **The user is `omakase` and the passw
 
 The guest has a USB keyboard and tablet, a `bochs-display` screen, an Intel `e1000e` network card, and virtio block, random and balloon devices. The image's kernel adds a display driver for `bochs-display`, and Mesa draws the desktop on the CPU. The guest's screen takes the size of the window, or of the display in full screen, divided by the smallest whole factor that keeps it within about 2.3 million pixels, and changes size about a second after the window does.
 
+The VM storage folder (by default `~/Library/Application Support/Try OmakaseBSD/VM/v1`), with its disks, the unpacked image and the download, is excluded from Time Machine: VM disks change while the VM runs, and backing them up would copy gigabytes every hour. Keep what matters inside the VM elsewhere, or run `tmutil removeexclusion` on the folder to back it up anyway.
+
 Not there yet:
 
 - No clipboard sharing, audio, camera or shared folder: OpenBSD has no drivers for the devices they need.

@@ -170,10 +170,22 @@ enum FactoryImageStore {
         guard StorageLocationPolicy.hasValidRootMarker(in: root) else {
             throw FactoryDownloadError.storage("the OmakaseBSD data folder has an invalid marker: \(marker.path)")
         }
+        excludeFromBackup(root)
         if !fileManager.fileExists(atPath: directory.path) {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: false,
                                             attributes: [.posixPermissions: 0o700])
         }
+    }
+
+    /// VM disks are large files that change while the VM runs, so Time
+    /// Machine would copy gigabytes every hour; the storage folder (disks,
+    /// decompressed factory, downloads) is left out of backups.
+    static func excludeFromBackup(_ root: URL) {
+        var url = root
+        guard (try? url.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup != true else { return }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
     }
 
     /// Removes downloads for other factories, and this factory's download once

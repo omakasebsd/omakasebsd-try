@@ -262,6 +262,10 @@ final class VMRunSession {
                 throw HelperError.io(reason)
             }
             try beforeLaunch(context)
+            if let stateRoot = context.stateRoot,
+               StorageLocationPolicy.hasValidRootMarker(in: URL(fileURLWithPath: stateRoot, isDirectory: true)) {
+                FactoryImageStore.excludeFromBackup(URL(fileURLWithPath: stateRoot, isDirectory: true))
+            }
             launchedFactoryDirectories = context.stateRoot.map {
                 [URL(fileURLWithPath: $0, isDirectory: true)
                     .appendingPathComponent(VMWorkspaceTransfer.factoryCacheName, isDirectory: true)]
