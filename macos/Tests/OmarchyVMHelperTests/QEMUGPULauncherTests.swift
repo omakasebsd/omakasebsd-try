@@ -335,6 +335,8 @@ struct QEMUGPUStorageSpaceEstimateTests {
         #expect(metrics == BundledGuestMetrics(
             identity: identity, sourceDiskBytes: 10_737_418_240, workingDiskBytes: 21_474_836_480
         ))
+        let measured = manifest.replacingOccurrences(of: "\"bytes\":21474836480,", with: "\"bytes\":21474836480,\"data_bytes\":4462665728,")
+        #expect(QEMUGPUStorageSpaceEstimate.factoryMetrics(Data(measured.utf8))?.sourceDiskBytes == 4_462_665_728)
         for broken in [
             manifest.replacingOccurrences(of: "omakasebsd-factory", with: "other"),
             manifest.replacingOccurrences(of: "\"format\":1", with: "\"format\":2"),

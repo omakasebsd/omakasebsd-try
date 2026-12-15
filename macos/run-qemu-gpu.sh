@@ -81,6 +81,10 @@ disk_sha=$(factory_field disk.sha256)
 disk_bytes=$(factory_field disk.bytes)
 [[ $compressed_name =~ ^[A-Za-z0-9._-]+\.img\.zst$ && $compressed_sha =~ ^[0-9a-f]{64}$ &&
   $disk_sha =~ ^[0-9a-f]{64}$ && $disk_bytes =~ ^[1-9][0-9]*$ ]] || fail "the factory manifest is invalid"
+# The bytes the decompressed disk occupies: the factory may say, from its
+# blocks that are not all zeros; otherwise assume half the disk.
+disk_data_bytes=$(factory_field disk.data_bytes) || disk_data_bytes=
+[[ $disk_data_bytes =~ ^[0-9]{1,15}$ ]] && ((disk_data_bytes <= disk_bytes)) || disk_data_bytes=$((disk_bytes / 2))
 compressed="$guest_dir/$compressed_name"
 # A release app downloads the compressed factory instead of carrying it
 # (FactoryImageDownload.swift) and names the verified copy here. It is only
@@ -465,8 +469,8 @@ prepare_factory_disk() {
   for stale in "$factory_cache"/*.img "$factory_cache"/*.partial; do
     [[ -e $stale ]] && rm -f "$stale"
   done
-  # The decompressed disk is sparse, but about half of it is written.
-  require_free_space "$factory_cache" $((disk_bytes / 2 + 1073741824))
+  # The decompressed disk is sparse: only its data takes space.
+  require_free_space "$factory_cache" $((disk_data_bytes + 1073741824))
   local actual available
   actual=$(/usr/bin/shasum -a 256 "$compressed" | cut -d' ' -f1)
   [[ $actual == "$compressed_sha" ]] || fail "the OmakaseBSD factory image is damaged: $compressed"

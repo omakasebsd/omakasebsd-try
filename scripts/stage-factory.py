@@ -22,6 +22,7 @@ import tempfile
 CHUNK = 8 << 20
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 SECTOR = 512
+PAGE = 4096
 
 
 class StageError(RuntimeError):
@@ -46,10 +47,15 @@ def zstd_tool() -> str:
     return tool
 
 
-def raw_digest(zstd: str, compressed: Path) -> tuple[str, int, bytes]:
-    """The decompressed disk's digest, size and first two sectors."""
+def raw_digest(zstd: str, compressed: Path) -> tuple[str, int, int, bytes]:
+    """The decompressed disk's digest, size, data bytes and first two sectors.
+
+    Data bytes count the 4 KiB blocks that are not all zeros: what the disk
+    occupies once decompressed sparsely.
+    """
     digest = hashlib.sha256()
     size = 0
+    data = 0
     head = b""
     process = subprocess.Popen([zstd, "-q", "-d", "-c", str(compressed)], stdout=subprocess.PIPE)
     assert process.stdout is not None
@@ -58,9 +64,14 @@ def raw_digest(zstd: str, compressed: Path) -> tuple[str, int, bytes]:
             head += block[: 2 * SECTOR - len(head)]
         digest.update(block)
         size += len(block)
+        if block.count(0) != len(block):
+            data += sum(
+                len(page) for page in (block[i : i + PAGE] for i in range(0, len(block), PAGE))
+                if page.count(0) != len(page)
+            )
     if process.wait() != 0:
         raise StageError(f"cannot decompress {compressed}")
-    return digest.hexdigest(), size, head
+    return digest.hexdigest(), size, data, head
 
 
 def check_disk(head: bytes, size: int) -> None:
@@ -105,7 +116,7 @@ def stage(image: Path, output: Path) -> Path:
         else:
             print(f"[factory] Compressing {image.name}...", file=sys.stderr)
             subprocess.run([zstd, "-q", "-T0", "-10", str(image), "-o", str(compressed)], check=True)
-        disk_sha, disk_bytes, head = raw_digest(zstd, compressed)
+        disk_sha, disk_bytes, data_bytes, head = raw_digest(zstd, compressed)
         check_disk(head, disk_bytes)
         manifest = {
             "format": 1,
@@ -113,7 +124,7 @@ def stage(image: Path, output: Path) -> Path:
             "platform": "aarch64",
             "boot": "uefi",
             "source": source_key,
-            "disk": {"path": f"{stem}.img", "bytes": disk_bytes, "sha256": disk_sha},
+            "disk": {"path": f"{stem}.img", "bytes": disk_bytes, "data_bytes": data_bytes, "sha256": disk_sha},
             "compressed": {
                 "path": compressed_name,
                 "bytes": compressed.stat().st_size,

@@ -525,6 +525,13 @@ launch_env=(OMAKASEBSD_VM_TEST_FREE_BYTES=1024 OMAKASEBSD_VM_STATE_ROOT="$test_r
 output=$(launch) && fail "a launch without free space was accepted"
 assert_contains "$output" "not enough free space"
 [[ ! -e $test_root/full/shell/disk.img ]] || fail "a VM was created without free space"
+# Half the disk plus 1 GiB, or the factory's data bytes plus 1 GiB.
+assert_contains "$output" "1026 MiB required"
+cp "$resources/guest/factory.json" "$test_root/factory.json"
+sed -i '' 's/"bytes":4194304,/"bytes":4194304,"data_bytes":4194304,/' "$resources/guest/factory.json"
+output=$(launch) && fail "a launch without free space was accepted"
+assert_contains "$output" "1028 MiB required"
+mv -f "$test_root/factory.json" "$resources/guest/factory.json"
 
 # --- the app's error mapping and the Cocoa keyboard env -------------------------------------
 grep -q '^export OMAKASEBSD_KEYBOARD=\$keyboard$' "$resources/scripts/run-qemu-gpu.sh" ||

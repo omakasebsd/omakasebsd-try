@@ -27,12 +27,12 @@ The factory image is the disk every new VM starts from. The app copies it once i
     "boot": "uefi",
     "platform": "aarch64",
     "source": "/path/NAME.img:8589934592:1765756800000000000",
-    "disk": {"path": "NAME.img", "bytes": 8589934592, "sha256": "…"},
+    "disk": {"path": "NAME.img", "bytes": 8589934592, "data_bytes": 4462665728, "sha256": "…"},
     "compressed": {"path": "NAME.img.zst", "bytes": 404636439, "sha256": "…"}
   }
   ```
 
-  `source` (path, size and modification time of the staged file) lets `make` skip staging an unchanged image. `disk.sha256` is the identity of the factory: the storage folder keeps one decompressed copy per identity. `compressed.sha256` is checked before anything is decompressed.
+  `source` (path, size and modification time of the staged file) lets `make` skip staging an unchanged image. `disk.sha256` is the identity of the factory: the storage folder keeps one decompressed copy per identity. `compressed.sha256` is checked before anything is decompressed. `disk.data_bytes` is the size of the disk's 4 KiB blocks that are not all zeros, the space the sparse decompressed disk takes; the launcher checks for that much free space plus 1 GiB, or half the disk when the field is missing.
 - `SHA256SUMS` for the two files above.
 
 The launcher refuses a `factory.json` of another kind, format or boot.

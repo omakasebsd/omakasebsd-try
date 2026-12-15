@@ -219,9 +219,13 @@ enum QEMUGPUStorageSpaceEstimate {
               isIdentity(identity),
               let bytes = (disk["bytes"] as? NSNumber)?.int64Value,
               bytes > 0 else { return nil }
-        // The launcher writes about half of the sparse factory disk when it
-        // first decompresses it (run-qemu-gpu.sh prepare_factory_disk).
-        return BundledGuestMetrics(identity: identity, sourceDiskBytes: bytes / 2, workingDiskBytes: bytes)
+        // The sparse decompressed factory takes its data bytes; without them
+        // assume half the disk, as run-qemu-gpu.sh does.
+        var data = bytes / 2
+        if let given = (disk["data_bytes"] as? NSNumber)?.int64Value, (0...bytes).contains(given) {
+            data = given
+        }
+        return BundledGuestMetrics(identity: identity, sourceDiskBytes: data, workingDiskBytes: bytes)
     }
 
     private static func hasAttributes(

@@ -42,6 +42,8 @@ class StageFactoryTests(unittest.TestCase):
             self.assertEqual(manifest["format"], 1)
             self.assertEqual(manifest["boot"], "uefi")
             self.assertEqual(manifest["disk"]["bytes"], len(disk))
+            # Blocks 0 (the MBR and GPT header) and 1 (the "data" at 4096).
+            self.assertEqual(manifest["disk"]["data_bytes"], 2 * 4096)
             self.assertEqual(manifest["disk"]["sha256"], hashlib.sha256(disk).hexdigest())
             compressed = output / manifest["compressed"]["path"]
             self.assertEqual(compressed.name, "test-disk.img.zst")
