@@ -5,7 +5,7 @@ import Foundation
 private var terminationSignalSources: [DispatchSourceSignal] = []
 
 private func usage() -> Never {
-    fputs("Usage: omakasebsd-vm-helper --run-qemu [--ephemeral | --reset-storage | --reset-storage-only] [GUEST_DIR] | --copy-vm SOURCE EMPTY_DESTINATION | --trash-vm SOURCE CONFIRMED_IDENTITY | --host-keyboard-geometry | --host-caps-lock-input | --host-display-points | --wait-for-qmp QEMU_PID SOCKET | --sparsify DISK | --bridge-network-link QEMU_PID QMP_SOCKET STATUS_FILE | --bridge-command-super QEMU_PID QMP_SOCKET\n", stderr)
+    fputs("Usage: omakasebsd-vm-helper --run-qemu [--ephemeral | --reset-storage | --reset-storage-only] [GUEST_DIR] | --copy-vm SOURCE EMPTY_DESTINATION | --trash-vm SOURCE CONFIRMED_IDENTITY | --host-keyboard-geometry | --host-caps-lock-input | --host-display-points | --wait-for-qmp QEMU_PID SOCKET | --sparsify DISK | --bridge-network-link QEMU_PID QMP_SOCKET STATUS_FILE | --bridge-command-super QEMU_PID QMP_SOCKET | --download-factory DOWNLOAD_JSON DIRECTORY\n", stderr)
     exit(64)
 }
 
@@ -25,6 +25,25 @@ private func failLaunch(_ error: Error, advice: String? = nil) -> Never {
 
 let arguments = effectiveArguments()
 do {
+    // Fetches and verifies the factory a download.json describes, as a
+    // release app does on its first launch, without the UI.
+    if arguments.first == "--download-factory" {
+        guard arguments.count == 3,
+              let data = FileManager.default.contents(atPath: arguments[1]),
+              let manifest = FactoryDownloadManifest.decode(data) else { usage() }
+        let directory = URL(fileURLWithPath: arguments[2], isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var reported = (FactoryDownloadProgress.Phase.waiting, -1)
+        let url = try FactoryImageDownloader(manifest: manifest, directory: directory, reserveBytes: 0)
+            .run { progress in
+                guard (progress.phase, progress.percent) != reported else { return }
+                reported = (progress.phase, progress.percent)
+                print("\(progress.title) \(progress.percent)%")
+                fflush(stdout)
+            }
+        print(url.path)
+        exit(0)
+    }
     if arguments.first == "--copy-vm" {
         guard arguments.count == 3 else { usage() }
         var previousPhase: VMTransferProgress.Phase?
