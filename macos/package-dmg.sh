@@ -100,7 +100,12 @@ hdiutil attach \
   "$read_write_dmg" >/dev/null
 mounted=1
 
-osascript "$layout_source" "$mount_dir" "${app##*/}"
+# The layout drives Finder, which opens a window on the screen; builds on a
+# Mac someone is using can leave it out (the disk image then has no icon
+# positions or window size).
+if [[ ${OMAKASEBSD_DMG_FINDER_LAYOUT:-1} != 0 ]]; then
+  osascript "$layout_source" "$mount_dir" "${app##*/}"
+fi
 
 # Finder references can use volume and window names. Keep both the volume
 # label and mount folder distinct until Finder has finished arranging it.
