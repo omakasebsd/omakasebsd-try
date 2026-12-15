@@ -67,11 +67,11 @@ done
 [[ $(shasum -a 256 "$patch_file" | cut -d' ' -f1) == "$patch_sha256" ]] || \
   die "the edk2 patch does not match its pin"
 
-work_root="$repo_dir/.build/edk2-work"
-mkdir -p "$work_root"
-scratch="$work_root/build"
+# edk2 records each module's build path in the firmware; a fixed path outside
+# the home folder keeps the user's name and the checkout's place out of it.
+scratch=/tmp/try-omakasebsd-edk2
 rm -rf "$scratch"
-mkdir "$scratch"
+mkdir -m 700 "$scratch"
 trap 'rm -rf "$scratch"' EXIT
 
 download_cache=${OMAKASEBSD_DOWNLOAD_CACHE:-}

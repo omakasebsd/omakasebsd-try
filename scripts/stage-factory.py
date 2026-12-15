@@ -97,7 +97,10 @@ def stage(image: Path, output: Path) -> Path:
     manifest_path = output / "factory.json"
 
     source_stat = image.stat()
-    source_key = f"{image}:{source_stat.st_size}:{source_stat.st_mtime_ns}"
+    # The app carries factory.json, so the image's path goes in only hashed.
+    source_key = hashlib.sha256(
+        f"{image}:{source_stat.st_size}:{source_stat.st_mtime_ns}".encode()
+    ).hexdigest()
     if manifest_path.is_file():
         try:
             previous = json.loads(manifest_path.read_text())

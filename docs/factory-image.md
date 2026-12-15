@@ -32,13 +32,13 @@ On the first boot on a disk larger than the image, `/sbin/mount_growfs` in the i
     "kind": "omakasebsd-factory",
     "boot": "uefi",
     "platform": "aarch64",
-    "source": "/path/NAME.img:8589934592:1765756800000000000",
+    "source": "<sha256 of path:size:mtime>",
     "disk": {"path": "NAME.img", "bytes": 8589934592, "data_bytes": 4462665728, "sha256": "…"},
     "compressed": {"path": "NAME.img.zst", "bytes": 404636439, "sha256": "…"}
   }
   ```
 
-  `source` (path, size and modification time of the staged file) lets `make` skip staging an unchanged image. `disk.sha256` is the identity of the factory: the storage folder keeps one decompressed copy per identity. `compressed.sha256` is checked before anything is decompressed. `disk.data_bytes` is the size of the disk's 4 KiB blocks that are not all zeros, the space the sparse decompressed disk takes; the launcher checks for that much free space plus 1 GiB, or half the disk when the field is missing.
+  `source`, a digest of the staged file's path, size and modification time, lets `make` skip staging an unchanged image without putting the path in the app. `disk.sha256` is the identity of the factory: the storage folder keeps one decompressed copy per identity. `compressed.sha256` is checked before anything is decompressed. `disk.data_bytes` is the size of the disk's 4 KiB blocks that are not all zeros, the space the sparse decompressed disk takes; the launcher checks for that much free space plus 1 GiB, or half the disk when the field is missing.
 - `SHA256SUMS` for the two files above.
 
 The launcher refuses a `factory.json` of another kind, format or boot.

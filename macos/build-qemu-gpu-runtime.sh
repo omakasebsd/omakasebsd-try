@@ -454,7 +454,7 @@ env MACOSX_DEPLOYMENT_TARGET="$macos_deployment_target" \
   PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$pkg_config_libdir" \
   DYLD_LIBRARY_PATH="$private_libraries" \
   PATH="$(dirname "$ninja"):$PATH" \
-  CFLAGS="-mmacosx-version-min=$macos_deployment_target -Werror=unguarded-availability-new" \
+  CFLAGS="-mmacosx-version-min=$macos_deployment_target -Werror=unguarded-availability-new -ffile-prefix-map=$source_parent=src" \
   LDFLAGS="-mmacosx-version-min=$macos_deployment_target -Wl,-headerpad_max_install_names" \
   python3 "$meson" setup "$slirp_build" "$source_parent/$slirp_source_root" \
     --prefix="$slirp_root" --libdir=lib --buildtype=release --wrap-mode=nodownload
@@ -475,7 +475,7 @@ log "Configuring QEMU 11.1.1 (HVF-only, Cocoa without OpenGL, SLIRP, libusb) for
     DYLD_LIBRARY_PATH="$private_libraries" \
     DYLD_FALLBACK_LIBRARY_PATH="$private_libraries" \
     ../configure \
-      --prefix="$work_dir/install" \
+      --prefix=/opt/try-omakasebsd-qemu \
       --target-list=aarch64-softmmu \
       --without-default-features \
       --enable-system \
@@ -493,7 +493,7 @@ log "Configuring QEMU 11.1.1 (HVF-only, Cocoa without OpenGL, SLIRP, libusb) for
       --disable-download \
       --disable-containers \
       --container-command=false \
-      --extra-cflags="-mmacosx-version-min=$macos_deployment_target -Werror=unguarded-availability-new" \
+      --extra-cflags="-mmacosx-version-min=$macos_deployment_target -Werror=unguarded-availability-new -ffile-prefix-map=$source_dir=qemu" \
       --extra-ldflags="-mmacosx-version-min=$macos_deployment_target" \
       --ninja="$ninja"
 )
