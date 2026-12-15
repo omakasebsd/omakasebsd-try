@@ -84,9 +84,13 @@ ditto "$app" "$staging/${app##*/}"
 ln -s /Applications "$staging/Applications"
 
 read_write_dmg="$work_dir/OmakaseBSD-rw.dmg"
+# hdiutil sizes an APFS image from the folder with too little room for APFS
+# itself once the app is small (the factory image is downloaded, not carried).
+staging_mib=$(du -sm "$staging" | cut -f1)
 hdiutil create \
   -volname "$working_volume_name" \
   -srcfolder "$staging" \
+  -size "$((staging_mib + staging_mib / 4 + 64))m" \
   -fs APFS \
   -format UDRW \
   "$read_write_dmg" >/dev/null
