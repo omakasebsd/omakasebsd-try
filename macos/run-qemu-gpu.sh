@@ -282,9 +282,10 @@ case ${OMAKASEBSD_VM_POINTER:-tablet} in
 esac
 require_qemu_device "${pointer_device%%,*}"
 
-# The network card: virtio (vio(4) in OpenBSD), or an emulated Intel 82574L
-# (em(4)), slower but independent of virtio queue handling.
-case ${OMAKASEBSD_VM_NIC:-virtio} in
+# The network card: an emulated Intel 82574L (em(4) in OpenBSD), or virtio
+# (vio(4)). vio stalled under a long inbound stream ("Guest moved used index",
+# "device needs reset"), where em kept going.
+case ${OMAKASEBSD_VM_NIC:-e1000e} in
   virtio) nic_model=virtio-net-pci ;;
   e1000e) nic_model=e1000e ;;
   *) fail "OMAKASEBSD_VM_NIC must be virtio or e1000e" ;;

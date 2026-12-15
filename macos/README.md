@@ -33,7 +33,7 @@ The launcher passes the VM's settings to `run-qemu-gpu.sh` as `OMAKASEBSD_VM_*` 
 
 - `OMAKASEBSD_VM_DISPLAY_MAX_PIXELS`: the guest display's pixel budget, 2304000 (1920x1200) by default.
 - `OMAKASEBSD_VM_POINTER`: `tablet` (absolute, default) or `mouse` (relative; click in the window to capture the pointer).
-- `OMAKASEBSD_VM_NIC`: `virtio` (default) or `e1000e`.
+- `OMAKASEBSD_VM_NIC`: `e1000e` (default) or `virtio`.
 - `OMAKASEBSD_VM_DEBUG_QMP`: an absolute path for a second QMP socket, for screendumps and tests.
 
 `OMAKASEBSD_VM_DRY_RUN=1` prints the QEMU command line instead of starting it.

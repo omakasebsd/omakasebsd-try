@@ -250,12 +250,13 @@ assert_contains "$(OMAKASEBSD_VM_DEBUG_QMP=/private/tmp/debug-qmp.sock launch)" 
 # --- the pointer and the network card can be switched -----------------------------
 output=$(launch)
 assert_contains "$output" "-device usb-tablet,bus=vm-usb.0,id=vm-tablet "
-assert_contains "$output" "-device virtio-net-pci,id=vm-nic,netdev=vm-net,"
-output=$(OMAKASEBSD_VM_POINTER=mouse OMAKASEBSD_VM_NIC=e1000e launch)
-assert_contains "$output" "-device usb-mouse,bus=vm-usb.0,id=vm-mouse "
-assert_not_contains "$output" "usb-tablet"
 assert_contains "$output" "-device e1000e,id=vm-nic,netdev=vm-net,"
 assert_not_contains "$output" "virtio-net-pci"
+output=$(OMAKASEBSD_VM_POINTER=mouse OMAKASEBSD_VM_NIC=virtio launch)
+assert_contains "$output" "-device usb-mouse,bus=vm-usb.0,id=vm-mouse "
+assert_not_contains "$output" "usb-tablet"
+assert_contains "$output" "-device virtio-net-pci,id=vm-nic,netdev=vm-net,"
+assert_not_contains "$output" "e1000e"
 
 # --- the display follows the Mac display in points, within a pixel budget -------
 output=$(OMAKASEBSD_VM_IMMERSIVE=0 launch)
