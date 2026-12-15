@@ -18,13 +18,12 @@ Status: early development. There is no release and no downloadable image yet: yo
 
 The desktop starts with the screen locked. **The user is `omakase` and the password is `omakase`**, the same in every copy of the image; it is also the password `doas` asks for.
 
-The guest has a USB keyboard and tablet, a `bochs-display` screen, an Intel `e1000e` network card, and virtio block, random and balloon devices. The image's kernel adds a display driver for `bochs-display`, and Mesa draws the desktop on the CPU.
+The guest has a USB keyboard and tablet, a `bochs-display` screen, an Intel `e1000e` network card, and virtio block, random and balloon devices. The image's kernel adds a display driver for `bochs-display`, and Mesa draws the desktop on the CPU. The guest's screen takes the size of the window, or of the display in full screen, divided by the smallest whole factor that keeps it within about 2.3 million pixels, and changes size about a second after the window does.
 
 Not there yet:
 
 - No clipboard sharing, audio, camera or shared folder: OpenBSD has no drivers for the devices they need.
 - No GPU acceleration; the desktop is drawn in software.
-- The guest's resolution is set at launch from the Mac's display and does not follow the window when it is resized.
 - No hosted factory image. A release build is meant to download the image on first launch (`--factory-download-url`, see [docs/factory-image.md](docs/factory-image.md)), but nothing is hosted, so only development builds with a local image work.
 
 ## Build and run
