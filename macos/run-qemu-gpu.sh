@@ -371,6 +371,14 @@ if [[ -n $cocoa_media_keys ]]; then
     fail "the bundled QEMU cannot send the Mac's media keys to the guest; run make runtime"
 fi
 
+# The guest draws its own pointer, so QEMU hides the Mac's over the VM.
+# OMAKASEBSD_VM_HOST_CURSOR=1 keeps it, to check where a click lands.
+case ${OMAKASEBSD_VM_HOST_CURSOR:-0} in
+  0) cocoa_show_cursor=off ;;
+  1) cocoa_show_cursor=on ;;
+  *) fail "OMAKASEBSD_VM_HOST_CURSOR must be 0 or 1" ;;
+esac
+
 # The shortcut that gives macOS the keyboard and mouse until the guest is
 # focused again, as a keycode with modifiers, such as 5+ctrl+opt. Unset or
 # empty keeps QEMU's own Control-Option-G, which releases only the mouse.
@@ -709,7 +717,7 @@ qemu_args=(
   -drive "if=none,id=vm-root,file=${working_disk//,/,,},format=raw,media=disk,cache=writeback"
   -device 'virtio-blk-pci,drive=vm-root,serial=vm-root,bootindex=0'
   -device "bochs-display,id=vm-display,xres=$display_xres,yres=$display_yres,vgamem=${display_vgamem_mib}M,edid=on,romfile="
-  -display "cocoa,show-cursor=on,zoom-to-fit=on,full-screen=$full_screen,full-grab=on,immersive=$immersive,swap-opt-cmd=off$cocoa_host_keys$cocoa_media_keys$cocoa_release_key"
+  -display "cocoa,show-cursor=$cocoa_show_cursor,zoom-to-fit=on,full-screen=$full_screen,full-grab=on,immersive=$immersive,swap-opt-cmd=off$cocoa_host_keys$cocoa_media_keys$cocoa_release_key"
   -device 'qemu-xhci,id=vm-usb,streams=off'
   -device 'usb-kbd,bus=vm-usb.0,id=vm-keyboard'
   -device "$pointer_device"

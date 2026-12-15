@@ -32,6 +32,7 @@ Normal launches keep one VM under `~/Library/Application Support/Try OmakaseBSD/
 The launcher passes the VM's settings to `run-qemu-gpu.sh` as `OMAKASEBSD_VM_*` environment values: `CPUS`, `MEMORY_MIB`, `DISK_GIB`, `PORT_FORWARDS` (for example `tcp:2270:22`), `IMMERSIVE`, `USB_HOST`, `STATE_ROOT` and the network mode. These are read from the environment only, and `make run` forwards them:
 
 - `OMAKASEBSD_VM_DISPLAY_MAX_PIXELS`: the guest display's pixel budget, 2304000 (1920x1200) by default. A larger area is divided by whole factors to fit; 4953600 runs a 3440x1440 display 1:1, sharp but slow.
+- `OMAKASEBSD_VM_HOST_CURSOR=1`: keep the Mac's pointer over the VM. By default it is hidden while the pointer is in the VM's view, because the guest draws its own; this shows where a click lands.
 - `OMAKASEBSD_VM_POINTER`: `tablet` (absolute, default) or `mouse` (relative; click in the window to capture the pointer).
 - `OMAKASEBSD_VM_NIC`: `e1000e` (default) or `virtio`.
 - `OMAKASEBSD_VM_DEBUG_QMP`: an absolute path for a second QMP socket, for screendumps and tests.

@@ -1,0 +1,87 @@
+From: Try OmakaseBSD contributors
+Subject: [PATCH] cocoa: hide the Mac pointer while the guest draws its own
+
+--- a/ui/cocoa.m	2026-12-15 14:46:45.428935430 +0100
++++ b/ui/cocoa.m	2026-12-15 14:55:41.574173274 +0100
+@@ -858,6 +858,11 @@
+     int mouseX;
+     int mouseY;
+     bool mouseOn;
++    /* The pointer is the guest's: in the view of the key window. */
++    bool pointerInGuest;
++    /* Whether this view's [NSCursor hide] is in effect, so hide and unhide
++     * stay paired however often the grab changes. */
++    bool hostCursorHidden;
+     CocoaPinch pinch;
+     CocoaScroll scroll;
+     CocoaTouchScroll touchScroll;
+@@ -880,6 +885,7 @@
+ - (void) setMenuTracking:(bool)tracking;
+ - (void) grabMouse;
+ - (void) ungrabMouse;
++- (void) updateHostCursor;
+ - (void) setFullGrab:(id)sender;
+ - (void) handleMonitorInput:(NSEvent *)event;
+ - (bool) handleEvent:(NSEvent *)event;
+@@ -1238,6 +1244,13 @@
+         [heads[i].view resetPinchLocked:running];
+         [heads[i].view endTouchScrollLocked];
+     }
++    /* A pause from anywhere, the monitor or the Mac going to sleep, gives
++     * the pointer back to the Mac. */
++    dispatch_async(dispatch_get_main_queue(), ^{
++        for (unsigned i = 0; i < head_count; i++) {
++            [heads[i].view updateHostCursor];
++        }
++    });
+ }
+ 
+ 
+@@ -1872,22 +1885,41 @@
+     qemu_console_register_listener(con, &head->dcl, head->dcl.ops);
+     [self notifyMouseModeChange];
+     [self updateUIInfo];
++    [self updateHostCursor];
+ }
+ 
+ - (void) hideCursor
+ {
+-    if (!cursor_hide) {
+-        return;
+-    }
+-    [NSCursor hide];
++    pointerInGuest = true;
++    [self updateHostCursor];
+ }
+ 
+ - (void) unhideCursor
+ {
+-    if (!cursor_hide) {
++    pointerInGuest = false;
++    [self updateHostCursor];
++}
++
++/*
++ * The guest draws its own pointer, so the Mac's is hidden while the pointer
++ * is the guest's, and shown again while the VM is paused or shows a text
++ * console, where nothing else marks the pointer.
++ */
++- (void) updateHostCursor
++{
++    bool hide = cursor_hide && pointerInGuest && bool_with_bql(^{
++        return (bool)(runstate_is_running() && qemu_console_is_graphic(head->dcl.con));
++    });
++
++    if (hide == hostCursorHidden) {
+         return;
+     }
+-    [NSCursor unhide];
++    hostCursorHidden = hide;
++    if (hide) {
++        [NSCursor hide];
++    } else {
++        [NSCursor unhide];
++    }
+ }
+ 
+ - (void)updateCursorLayout

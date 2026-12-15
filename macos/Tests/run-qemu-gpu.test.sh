@@ -187,6 +187,13 @@ assert_not_contains "$output" "usb-host"
 # Dictation, Do Not Disturb.
 assert_contains "$output" "swap-opt-cmd=off,host-keys=131:144:145:160:176:177:178 "
 assert_not_contains "$output" "media-keys="
+# The guest draws its own pointer; the Mac's stays only on request.
+assert_contains "$output" "-display cocoa,show-cursor=off,"
+output=$(OMAKASEBSD_VM_HOST_CURSOR=1 launch) || { printf "%s\n" "$output" >&2; fail "launch failed"; }
+assert_contains "$output" "-display cocoa,show-cursor=on,"
+output=$(OMAKASEBSD_VM_HOST_CURSOR=yes launch) && fail "an invalid OMAKASEBSD_VM_HOST_CURSOR was accepted"
+assert_contains "$output" "OMAKASEBSD_VM_HOST_CURSOR must be 0 or 1"
+output=$(launch)
 
 # --- Caps Lock follows the Mac input source only on a non-JIS Mac with an input method --
 assert_contains "$output" "Caps Lock input: caps-lock"

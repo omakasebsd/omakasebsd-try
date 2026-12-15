@@ -102,6 +102,7 @@ qemu-omakasebsd-identity.patch b0b8d81bccf66a2e5b7fc0afd2a9aedac5fb88ba4ce0831b6
 qemu-cocoa-quit-powers-down.patch 9a21327a8b3eeb3550009fe446174cba2498a4693455a52ff210923323bffb5b
 qemu-bochs-display-follows-window.patch 013a4ae29822af5c104acb7b3be12505eb0862efdbe3ccbc796fd0296695488c
 qemu-cocoa-whole-pixel-scaling.patch 1e74b1ca2b891274d738e180ff39cf0a6fce187c90873554a516fa07e9060fdf
+qemu-cocoa-guest-draws-pointer.patch 4d2dfa260d8caf30361d8a820457b0b95d4b33329c2f3a748a1b4be02ee97559
 EOF
 }
 
