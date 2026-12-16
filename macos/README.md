@@ -39,4 +39,6 @@ The launcher passes the VM's settings to `run-qemu-gpu.sh` as `OMAKASEBSD_VM_*` 
 
 `OMAKASEBSD_VM_DRY_RUN=1` prints the QEMU command line instead of starting it.
 
+`OMAKASEBSD_TEST_FIRST_RUN_ANSWERS`, for testing a built app without clicking: the path of a JSON file with the first-run answers (`user`, `name`, `password`, `hostname`, `layout`, `variant`, `timezone`). The app reads and deletes it, checks the answers as the form does, and launches at once; a new VM gets them on its seed disk.
+
 The [NAT socket-close fix](../docs/nat-socket-close.md) closes TCP sockets on a thread pool, so a slow host close doesn't block the VM's main loop.

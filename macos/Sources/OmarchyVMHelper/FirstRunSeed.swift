@@ -56,6 +56,40 @@ struct FirstRunAnswers: Equatable {
         )
     }
 
+    /// For tests of a built app only: `OMAKASEBSD_TEST_FIRST_RUN_ANSWERS`
+    /// names a JSON file whose answers stand in for the form, and the app
+    /// launches at once. The file is deleted as soon as it has been read, as
+    /// it holds a password. Without the variable nothing here runs.
+    static let testAnswersEnvironmentKey = "OMAKASEBSD_TEST_FIRST_RUN_ANSWERS"
+
+    static func takeTestAnswers(environment: [String: String] = ProcessInfo.processInfo.environment) throws
+        -> FirstRunAnswers? {
+        guard let path = environment[testAnswersEnvironmentKey], !path.isEmpty else { return nil }
+        let url = URL(fileURLWithPath: path)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let data = try Data(contentsOf: url)
+        guard data.count <= 65_536 else { throw Problem.password }
+        let payload = try JSONDecoder().decode(TestPayload.self, from: data)
+        let answers = FirstRunAnswers(
+            userName: payload.user, fullName: payload.name ?? "", password: payload.password,
+            hostName: payload.hostname,
+            keyboard: KeyboardChoice(layout: payload.layout, variant: payload.variant ?? ""),
+            timeZone: payload.timezone
+        )
+        try answers.validate(confirmation: payload.password)
+        return answers
+    }
+
+    private struct TestPayload: Decodable {
+        let user: String
+        let name: String?
+        let password: String
+        let hostname: String
+        let layout: String
+        let variant: String?
+        let timezone: String
+    }
+
     /// The Mac's short name if the guest can take it, else nothing.
     static func suggestedUserName(from macUserName: String) -> String {
         let name = macUserName.lowercased()

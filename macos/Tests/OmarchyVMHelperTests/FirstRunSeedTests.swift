@@ -102,4 +102,24 @@ struct FirstRunSeedTests {
         seed.remove()
         #expect(try FileManager.default.contentsOfDirectory(atPath: parent.path).isEmpty)
     }
+
+    @Test("Test answers come from the named file, which is then deleted, and only when it is named")
+    func testAnswers() throws {
+        #expect(try FirstRunAnswers.takeTestAnswers(environment: [:]) == nil)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("answers.json")
+        let json = #"{"user":"juraj","name":"Juraj Example","password":"kůň = horse","hostname":"omakase.local","layout":"sk","variant":"qwerty","timezone":"Europe/Bratislava"}"#
+        try Data(json.utf8).write(to: file)
+        let key = FirstRunAnswers.testAnswersEnvironmentKey
+        #expect(try FirstRunAnswers.takeTestAnswers(environment: [key: file.path]) == answers())
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+
+        try Data(#"{"user":"root","password":"x","hostname":"h","layout":"us","timezone":"UTC"}"#.utf8).write(to: file)
+        #expect(throws: FirstRunAnswers.Problem.userNameReserved) {
+            try FirstRunAnswers.takeTestAnswers(environment: [key: file.path])
+        }
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
 }

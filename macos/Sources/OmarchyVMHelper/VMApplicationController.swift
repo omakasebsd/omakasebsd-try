@@ -60,6 +60,7 @@ final class VMApplicationController: NSObject, NSApplicationDelegate, NSMenuItem
     /// The first-run answers for the VM being created, until it exits.
     private var firstRunSeed: FirstRunSeed?
     private var firstRunForm: FirstRunForm?
+    private var testFirstRunAnswers: FirstRunAnswers?
     private var clipboardSocketPath: String?
     private let startupPreferenceStore: StartupPreferenceStore
     private let resourcePreferenceStore: VMResourcePreferenceStore
@@ -145,7 +146,15 @@ final class VMApplicationController: NSObject, NSApplicationDelegate, NSMenuItem
             optionKeyHeld: NSEvent.modifierFlags.contains(.option),
             initialArguments: initialArguments
         )
-        prepareStartMenu(startAutomatically: startAutomatically)
+        do {
+            testFirstRunAnswers = try FirstRunAnswers.takeTestAnswers()
+        } catch {
+            fputs("[first-run] test answers rejected: \(error.localizedDescription)\n", stderr)
+        }
+        prepareStartMenu(startAutomatically: startAutomatically && testFirstRunAnswers == nil)
+        // A test of a built app launches as the button does, with the start
+        // menu shown so that the first-run answers are asked for.
+        if testFirstRunAnswers != nil { startMenuWindow?.launchOmarchy() }
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -396,6 +405,16 @@ final class VMApplicationController: NSObject, NSApplicationDelegate, NSMenuItem
     }
 
     private func presentFirstRunForm() {
+        if let answers = testFirstRunAnswers {
+            testFirstRunAnswers = nil
+            do {
+                firstRunSeed = try FirstRunSeed.write(answers)
+                startVirtualMachine(askedFirstRun: true)
+            } catch {
+                failLaunch(error)
+            }
+            return
+        }
         guard let parent = startMenuWindow?.window else {
             startVirtualMachine(askedFirstRun: true)
             return
