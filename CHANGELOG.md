@@ -2,6 +2,23 @@
 
 What changed in each release of Try OmakaseBSD, the app and the OmakaseBSD image it downloads. Releases are on the [releases page](https://github.com/omakasebsd/omakasebsd-try/releases).
 
+## 0.1.2
+
+### App
+
+- Before a new VM starts for the first time, a form asks for your user name, full name, password, host name, keyboard layout and time zone. The keyboard and time zone come from the Mac. The answers reach the VM once, on a small disk that the VM wipes as soon as it has read them, and the password is not kept on the Mac: not in the settings, not in the logs, not in the app's folders. Skip keeps the user omakase with the password omakase.
+- The clipboard is shared with the VM in both directions: UTF-8 text up to 1 MiB. Settings > Share Clipboard and the app menu turn it off. What was on the Mac's clipboard before the VM started, and text that password managers mark as concealed, stays on the Mac.
+- The clipboard travels over a second, isolated network of the VM's own, which reaches nothing but the app. OpenBSD has no virtio console on arm64, and QEMU's USB serial adapter carried text from the Mac at only a few kilobytes a second.
+
+### Image
+
+- The first boot applies the answers of the app's form (try/firstboot).
+- The guest's half of the shared clipboard, which only the desktop's user can reach.
+- Omarchy 4.0.0alpha0p14:
+  - The colour picker (Super+Print) and the other first-use features started from a key no longer hang when doas asks for a password. The install now asks in a terminal of its own, as it already did from the menu.
+  - Reboot and Shut Down, from the menu or from the app, no longer leave core files (Hyprland.core, start-hyprland.core) in the home. The desktop session now ends in order before the system stops seatd, and the session dumps no core files.
+- LocalSend 0.1.1.
+
 ## 0.1.1
 
 ### App
