@@ -8,6 +8,7 @@ What changed in each release of Try OmakaseBSD, the app and the OmakaseBSD image
 
 - Before a new VM starts for the first time, a form asks for your user name, full name, password, host name, keyboard layout and time zone. The keyboard and time zone come from the Mac. The answers reach the VM once, on a small disk that the VM wipes as soon as it has read them, and the password is not kept on the Mac: not in the settings, not in the logs, not in the app's folders. Skip keeps the user omakase with the password omakase.
 - The clipboard is shared with the VM in both directions: UTF-8 text up to 1 MiB. Settings > Share Clipboard and the app menu turn it off. What was on the Mac's clipboard before the VM started, and text that password managers mark as concealed, stays on the Mac.
+- When the app does not have Accessibility, Home says so at every start, with a button that asks for it and opens the setting. Without it, Super+Space and other system shortcuts reach macOS instead of OmakaseBSD. A new version of the app is a different app to macOS, which keeps the old entry but does not apply it and does not ask again; earlier versions asked only once.
 - The clipboard travels over a second, isolated network of the VM's own, which reaches nothing but the app. OpenBSD has no virtio console on arm64, and QEMU's USB serial adapter carried text from the Mac at only a few kilobytes a second.
 
 ### Image

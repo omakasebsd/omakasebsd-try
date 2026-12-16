@@ -205,7 +205,24 @@ private struct HomePane: View {
                 .padding(.vertical, 14)
                 .padding(.horizontal, 8)
             } footer: {
-                SectionNote("OmakaseBSD starts with the screen locked. The user is omakase, and so is the password.")
+                SectionNote("OmakaseBSD starts with the screen locked. Unlock it with the password you chose, or with omakase if you skipped the questions.")
+            }
+
+            if state.accessibilityNeedsRegrant {
+                Section {
+                    SettingRow(
+                        icon: SettingIcon("keyboard.fill", .orange),
+                        title: "Shortcuts go to macOS",
+                        detail: ["Without Accessibility, Super+Space and other system shortcuts reach macOS instead of OmakaseBSD."]
+                    ) {
+                        Button("Open Settings…", action: actions.accessibilityAction)
+                            .accessibilityIdentifier("accessibility-regrant-button")
+                    }
+                } header: {
+                    Text("Accessibility Is Off")
+                } footer: {
+                    SectionNote("After an update macOS still lists the old app but does not apply its permission to the new one. In System Settings › Privacy & Security › Accessibility, remove Try OmakaseBSD with the – button, then add it again or allow it when asked, and restart the app.")
+                }
             }
 
             if !state.getStartedPermissions.isEmpty {

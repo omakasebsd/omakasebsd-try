@@ -269,12 +269,15 @@ struct StartMenuLauncherTests {
         #expect(!menu.state.permissionPromptPresented)
         #expect(launchCount == 1)
         #expect(menu.state.getStartedPermissions == [.accessibility])
+        #expect(!menu.state.accessibilityNeedsRegrant)
 
         // After the first boot, Home stops walking through permissions and
-        // only missing Accessibility keeps the Permissions badge.
+        // only missing Accessibility keeps the Permissions badge, and Home
+        // tells a user whose grant an update lost how to give it again.
         menu.virtualMachineDidStart {}
         #expect(menu.state.getStartedPermissions.isEmpty)
         #expect(menu.state.attentionCount(for: .permissions) == 1)
+        #expect(menu.state.accessibilityNeedsRegrant)
     }
 
     @Test("launching anyway from the permission prompt starts OmakaseBSD")

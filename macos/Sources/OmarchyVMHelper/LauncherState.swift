@@ -163,6 +163,14 @@ final class LauncherState {
         firstBootCompleted ? [] : pendingPermissions
     }
 
+    /// Accessibility was given before but this copy of the app does not have
+    /// it now. A new version signed ad hoc is a different app to macOS, which
+    /// keeps the old entry in the list and does not ask again, so Home says so
+    /// at every start until it is fixed.
+    var accessibilityNeedsRegrant: Bool {
+        firstBootCompleted && !accessibility.isGranted
+    }
+
     var attentionItems: [LauncherAttentionItem] {
         var items: [LauncherAttentionItem] = []
         if let problem = storage?.problem {
