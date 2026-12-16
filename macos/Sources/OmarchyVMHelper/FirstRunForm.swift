@@ -68,7 +68,7 @@ final class FirstRunForm: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         configure(confirmationField, value: "", identifier: "password-again", label: "Password again")
         configure(hostField, value: defaults.hostName, identifier: "host", label: "Host name")
 
-        var keyboards = KeyboardLayout.all.map { KeyboardChoice(layout: $0.code) }
+        var keyboards = KeyboardLayout.all.map(\.choice)
         if !keyboards.contains(defaults.keyboard) { keyboards.insert(defaults.keyboard, at: 0) }
         for choice in keyboards {
             keyboardPopup.addItem(withTitle: choice.title)

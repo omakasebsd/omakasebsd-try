@@ -81,8 +81,18 @@ struct FirstRunSeedTests {
             == KeyboardChoice(layout: "us", variant: "dvorak"))
         #expect(KeyboardChoice.choice(forInputSource: "com.apple.inputmethod.Kotoeri") == KeyboardChoice(layout: "us"))
         #expect(KeyboardChoice.macLayouts.values.allSatisfy { $0.isValid })
-        #expect(KeyboardLayout.all.count == 98)
-        #expect(KeyboardChoice(layout: "sk", variant: "qwerty").title == "Slovak, QWERTY")
+        // Czech and Slovak start as QWERTY; their QWERTZ layouts stay in the list.
+        #expect(KeyboardChoice.choice(forInputSource: "com.apple.keylayout.Slovak")
+            == KeyboardChoice(layout: "sk", variant: "qwerty"))
+        #expect(KeyboardChoice.choice(forInputSource: "com.apple.keylayout.Czech")
+            == KeyboardChoice(layout: "cz", variant: "qwerty"))
+        #expect(KeyboardChoice(layout: "sk").isValid)
+        // The form offers the guest's layouts and variants, not layouts alone.
+        #expect(KeyboardLayout.all.count > 400)
+        #expect(Set(KeyboardLayout.all.map(\.choice)).count == KeyboardLayout.all.count)
+        #expect(!KeyboardChoice(layout: "sk", variant: "nonesuch").isValid)
+        #expect(KeyboardChoice(layout: "sk", variant: "qwerty").title == "Slovak (qwerty)")
+        #expect(KeyboardChoice(layout: "sk").title == "Slovak")
     }
 
     @Test("The seed file is private, and removing it leaves nothing")

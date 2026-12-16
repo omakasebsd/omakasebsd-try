@@ -191,23 +191,19 @@ struct KeyboardChoice: Equatable, Hashable {
     var layout: String
     var variant: String = ""
 
+    /// One of the guest's layouts and variants (XKBLayouts.swift).
     var isValid: Bool {
-        KeyboardLayout.all.contains { $0.code == layout } &&
-            (variant.isEmpty || variant.range(of: "^[A-Za-z0-9_-]{1,40}$", options: .regularExpression) != nil)
+        KeyboardLayout.all.contains { $0.code == layout && $0.variant == variant }
     }
 
     var title: String {
-        let name = KeyboardLayout.all.first { $0.code == layout }?.name ?? layout
-        return variant.isEmpty ? name : "\(name), \(Self.variantNames[variant] ?? variant)"
+        KeyboardLayout.all.first { $0.code == layout && $0.variant == variant }?.name
+            ?? (variant.isEmpty ? layout : "\(layout) (\(variant))")
     }
 
-    static let variantNames = [
-        "qwerty": "QWERTY", "dvorak": "Dvorak", "colemak": "Colemak", "intl": "international",
-        "mac": "Macintosh", "nodeadkeys": "no dead keys",
-    ]
-
     /// Mac keyboard layouts by input source ID ("com.apple.keylayout.X") and
-    /// their XKB counterparts.
+    /// their XKB counterparts. Czech and Slovak start as QWERTY, as most of
+    /// their users type; XKB's plain cz and sk, QWERTZ, stay in the list.
     static let macLayouts: [String: KeyboardChoice] = [
         "US": .init(layout: "us"), "ABC": .init(layout: "us"), "USExtended": .init(layout: "us"),
         "USInternational-PC": .init(layout: "us", variant: "intl"),
@@ -222,8 +218,8 @@ struct KeyboardChoice: Equatable, Hashable {
         "Spanish": .init(layout: "es"), "Spanish-ISO": .init(layout: "es"), "LatinAmerican": .init(layout: "latam"),
         "Italian": .init(layout: "it"), "Italian-Pro": .init(layout: "it"),
         "Portuguese": .init(layout: "pt"), "Brazilian": .init(layout: "br"), "Brazilian-Pro": .init(layout: "br"),
-        "Czech": .init(layout: "cz"), "Czech-QWERTY": .init(layout: "cz", variant: "qwerty"),
-        "Slovak": .init(layout: "sk"), "Slovak-QWERTY": .init(layout: "sk", variant: "qwerty"),
+        "Czech": .init(layout: "cz", variant: "qwerty"), "Czech-QWERTY": .init(layout: "cz", variant: "qwerty"),
+        "Slovak": .init(layout: "sk", variant: "qwerty"), "Slovak-QWERTY": .init(layout: "sk", variant: "qwerty"),
         "Polish": .init(layout: "pl"), "PolishPro": .init(layout: "pl"),
         "Hungarian": .init(layout: "hu"), "Hungarian-QWERTY": .init(layout: "hu", variant: "qwerty"),
         "Slovenian": .init(layout: "si"), "Croatian": .init(layout: "hr"), "Croatian-PC": .init(layout: "hr"),
@@ -264,107 +260,8 @@ struct KeyboardChoice: Equatable, Hashable {
 
 struct KeyboardLayout: Equatable {
     let code: String
+    let variant: String
     let name: String
 
-    /// The layouts of OpenBSD 8.0's X.Org (xkb/rules/evdev.lst, "! layout").
-    static let all: [KeyboardLayout] = [
-        KeyboardLayout(code: "af", name: "Afghani"),
-        KeyboardLayout(code: "al", name: "Albanian"),
-        KeyboardLayout(code: "et", name: "Amharic"),
-        KeyboardLayout(code: "ara", name: "Arabic"),
-        KeyboardLayout(code: "ma", name: "Arabic (Morocco)"),
-        KeyboardLayout(code: "sy", name: "Arabic (Syria)"),
-        KeyboardLayout(code: "am", name: "Armenian"),
-        KeyboardLayout(code: "az", name: "Azerbaijani"),
-        KeyboardLayout(code: "ml", name: "Bambara"),
-        KeyboardLayout(code: "by", name: "Belarusian"),
-        KeyboardLayout(code: "be", name: "Belgian"),
-        KeyboardLayout(code: "dz", name: "Berber (Algeria, Latin characters)"),
-        KeyboardLayout(code: "ba", name: "Bosnian"),
-        KeyboardLayout(code: "brai", name: "Braille"),
-        KeyboardLayout(code: "bg", name: "Bulgarian"),
-        KeyboardLayout(code: "mm", name: "Burmese"),
-        KeyboardLayout(code: "cn", name: "Chinese"),
-        KeyboardLayout(code: "hr", name: "Croatian"),
-        KeyboardLayout(code: "cz", name: "Czech"),
-        KeyboardLayout(code: "dk", name: "Danish"),
-        KeyboardLayout(code: "mv", name: "Dhivehi"),
-        KeyboardLayout(code: "nl", name: "Dutch"),
-        KeyboardLayout(code: "bt", name: "Dzongkha"),
-        KeyboardLayout(code: "au", name: "English (Australian)"),
-        KeyboardLayout(code: "cm", name: "English (Cameroon)"),
-        KeyboardLayout(code: "gh", name: "English (Ghana)"),
-        KeyboardLayout(code: "ng", name: "English (Nigeria)"),
-        KeyboardLayout(code: "za", name: "English (South Africa)"),
-        KeyboardLayout(code: "gb", name: "English (UK)"),
-        KeyboardLayout(code: "us", name: "English (US)"),
-        KeyboardLayout(code: "epo", name: "Esperanto"),
-        KeyboardLayout(code: "ee", name: "Estonian"),
-        KeyboardLayout(code: "fo", name: "Faroese"),
-        KeyboardLayout(code: "ph", name: "Filipino"),
-        KeyboardLayout(code: "fi", name: "Finnish"),
-        KeyboardLayout(code: "fr", name: "French"),
-        KeyboardLayout(code: "ca", name: "French (Canada)"),
-        KeyboardLayout(code: "cd", name: "French (Democratic Republic of the Congo)"),
-        KeyboardLayout(code: "gn", name: "French (Guinea)"),
-        KeyboardLayout(code: "tg", name: "French (Togo)"),
-        KeyboardLayout(code: "ge", name: "Georgian"),
-        KeyboardLayout(code: "de", name: "German"),
-        KeyboardLayout(code: "at", name: "German (Austria)"),
-        KeyboardLayout(code: "ch", name: "German (Switzerland)"),
-        KeyboardLayout(code: "gr", name: "Greek"),
-        KeyboardLayout(code: "il", name: "Hebrew"),
-        KeyboardLayout(code: "hu", name: "Hungarian"),
-        KeyboardLayout(code: "is", name: "Icelandic"),
-        KeyboardLayout(code: "in", name: "Indian"),
-        KeyboardLayout(code: "id", name: "Indonesian (Jawi)"),
-        KeyboardLayout(code: "iq", name: "Iraqi"),
-        KeyboardLayout(code: "ie", name: "Irish"),
-        KeyboardLayout(code: "it", name: "Italian"),
-        KeyboardLayout(code: "jp", name: "Japanese"),
-        KeyboardLayout(code: "nec_vndr/jp", name: "Japanese (PC-98xx Series)"),
-        KeyboardLayout(code: "kz", name: "Kazakh"),
-        KeyboardLayout(code: "kh", name: "Khmer (Cambodia)"),
-        KeyboardLayout(code: "kr", name: "Korean"),
-        KeyboardLayout(code: "kg", name: "Kyrgyz"),
-        KeyboardLayout(code: "la", name: "Lao"),
-        KeyboardLayout(code: "lv", name: "Latvian"),
-        KeyboardLayout(code: "lt", name: "Lithuanian"),
-        KeyboardLayout(code: "mk", name: "Macedonian"),
-        KeyboardLayout(code: "my", name: "Malay (Jawi)"),
-        KeyboardLayout(code: "bn", name: "Malay (Jawi)"),
-        KeyboardLayout(code: "mt", name: "Maltese"),
-        KeyboardLayout(code: "mao", name: "Maori"),
-        KeyboardLayout(code: "md", name: "Moldavian"),
-        KeyboardLayout(code: "mn", name: "Mongolian"),
-        KeyboardLayout(code: "me", name: "Montenegrin"),
-        KeyboardLayout(code: "np", name: "Nepali"),
-        KeyboardLayout(code: "no", name: "Norwegian"),
-        KeyboardLayout(code: "ir", name: "Persian"),
-        KeyboardLayout(code: "pl", name: "Polish"),
-        KeyboardLayout(code: "pt", name: "Portuguese"),
-        KeyboardLayout(code: "br", name: "Portuguese (Brazil)"),
-        KeyboardLayout(code: "ro", name: "Romanian"),
-        KeyboardLayout(code: "ru", name: "Russian"),
-        KeyboardLayout(code: "rs", name: "Serbian"),
-        KeyboardLayout(code: "lk", name: "Sinhala (phonetic)"),
-        KeyboardLayout(code: "sk", name: "Slovak"),
-        KeyboardLayout(code: "si", name: "Slovenian"),
-        KeyboardLayout(code: "es", name: "Spanish"),
-        KeyboardLayout(code: "latam", name: "Spanish (Latin American)"),
-        KeyboardLayout(code: "ke", name: "Swahili (Kenya)"),
-        KeyboardLayout(code: "tz", name: "Swahili (Tanzania)"),
-        KeyboardLayout(code: "se", name: "Swedish"),
-        KeyboardLayout(code: "tw", name: "Taiwanese"),
-        KeyboardLayout(code: "tj", name: "Tajik"),
-        KeyboardLayout(code: "th", name: "Thai"),
-        KeyboardLayout(code: "bw", name: "Tswana"),
-        KeyboardLayout(code: "tr", name: "Turkish"),
-        KeyboardLayout(code: "tm", name: "Turkmen"),
-        KeyboardLayout(code: "ua", name: "Ukrainian"),
-        KeyboardLayout(code: "pk", name: "Urdu (Pakistan)"),
-        KeyboardLayout(code: "uz", name: "Uzbek"),
-        KeyboardLayout(code: "vn", name: "Vietnamese"),
-        KeyboardLayout(code: "sn", name: "Wolof"),
-    ]
+    var choice: KeyboardChoice { KeyboardChoice(layout: code, variant: variant) }
 }
