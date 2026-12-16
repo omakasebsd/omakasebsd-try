@@ -78,7 +78,7 @@ final class FirstRunForm: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         keyboardPopup.identifier = NSUserInterfaceItemIdentifier("first-run-keyboard")
         keyboardPopup.setAccessibilityLabel("Keyboard layout")
 
-        for zone in TimeZone.knownTimeZoneIdentifiers.sorted() {
+        for zone in FirstRunAnswers.timeZones {
             timeZonePopup.addItem(withTitle: zone.replacingOccurrences(of: "_", with: " "))
             timeZonePopup.lastItem?.representedObject = zone
         }

@@ -43,6 +43,10 @@ struct FirstRunAnswers: Equatable {
         "omakase",
     ]
 
+    /// The time zones offered: macOS's known zones and UTC, which macOS
+    /// does not list under that name but OpenBSD has.
+    static let timeZones: [String] = (TimeZone.knownTimeZoneIdentifiers + ["UTC"]).sorted()
+
     static func defaults(timeZone: TimeZone = .current, macUserName: String = NSUserName(),
                          macFullName: String = NSFullUserName(),
                          keyboard: KeyboardChoice = KeyboardChoice.fromMac()) -> FirstRunAnswers {
@@ -52,7 +56,7 @@ struct FirstRunAnswers: Equatable {
             password: "",
             hostName: "omakasebsd",
             keyboard: keyboard,
-            timeZone: TimeZone.knownTimeZoneIdentifiers.contains(timeZone.identifier) ? timeZone.identifier : "UTC"
+            timeZone: timeZones.contains(timeZone.identifier) ? timeZone.identifier : "UTC"
         )
     }
 
@@ -117,7 +121,7 @@ struct FirstRunAnswers: Equatable {
             throw Problem.hostName
         }
         guard keyboard.isValid else { throw Problem.keyboard }
-        guard TimeZone.knownTimeZoneIdentifiers.contains(timeZone), !timeZone.contains("..") else {
+        guard Self.timeZones.contains(timeZone), !timeZone.contains("..") else {
             throw Problem.timeZone
         }
     }

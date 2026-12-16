@@ -122,4 +122,15 @@ struct FirstRunSeedTests {
         }
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
+
+    @Test("UTC, the fallback for a time zone macOS does not know, is offered and accepted")
+    func utcFallback() throws {
+        var utc = answers()
+        utc.timeZone = "UTC"
+        #expect(FirstRunAnswers.timeZones.contains("UTC"))
+        try utc.validate(confirmation: utc.password)
+        let unknown = FirstRunAnswers.defaults(timeZone: TimeZone(secondsFromGMT: 3600)!, macUserName: "juraj",
+                                               macFullName: "", keyboard: KeyboardChoice(layout: "us"))
+        #expect(FirstRunAnswers.timeZones.contains(unknown.timeZone))
+    }
 }
