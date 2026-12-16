@@ -14,9 +14,9 @@ import zlib
 REPOSITORY = Path(__file__).resolve().parents[1]
 PACKER = REPOSITORY / "macos/pack-app-icon.py"
 REPRESENTATIONS = (
-    ("icon_16x16.png", 16, b"icp4"),
+    ("icon_16x16.png", 16, b"ic04"),
     ("icon_16x16@2x.png", 32, b"ic11"),
-    ("icon_32x32.png", 32, b"icp5"),
+    ("icon_32x32.png", 32, b"ic05"),
     ("icon_32x32@2x.png", 64, b"ic12"),
     ("icon_128x128.png", 128, b"ic07"),
     ("icon_128x128@2x.png", 256, b"ic13"),
@@ -25,6 +25,23 @@ REPRESENTATIONS = (
     ("icon_512x512.png", 512, b"ic09"),
     ("icon_512x512@2x.png", 1024, b"ic10"),
 )
+
+
+ARGB_TYPES = {b"ic04", b"ic05"}
+
+
+def decode_run_length(payload: bytes, offset: int, count: int) -> tuple[bytes, int]:
+    plane = bytearray()
+    while len(plane) < count:
+        control = payload[offset]
+        offset += 1
+        if control < 0x80:
+            plane += payload[offset : offset + control + 1]
+            offset += control + 1
+        else:
+            plane += bytes((payload[offset],)) * (control - 0x80 + 3)
+            offset += 1
+    return bytes(plane), offset
 
 
 def png_chunk(chunk_type: bytes, contents: bytes) -> bytes:
@@ -107,9 +124,47 @@ class AppIconPackerTests(unittest.TestCase):
                 [chunk_type for chunk_type, _ in chunks],
             )
             self.assertEqual(
-                [(iconset / name).read_bytes() for name, _, _ in REPRESENTATIONS],
-                [payload for _, payload in chunks],
+                [
+                    (iconset / name).read_bytes()
+                    for name, _, chunk_type in REPRESENTATIONS
+                    if chunk_type not in ARGB_TYPES
+                ],
+                [payload for chunk_type, payload in chunks if chunk_type not in ARGB_TYPES],
             )
+            # The small ARGB chunks hold the image's pixels: one run of each
+            # channel of the solid colour.
+            for chunk_type, payload in chunks:
+                if chunk_type not in ARGB_TYPES:
+                    continue
+                pixels = 16 * 16 if chunk_type == b"ic04" else 32 * 32
+                self.assertEqual(b"ARGB", payload[:4])
+                planes = [decode_run_length(payload, 4, pixels)]
+                for _ in range(3):
+                    planes.append(decode_run_length(payload, planes[-1][1], pixels))
+                self.assertEqual(len(payload), planes[-1][1])
+                self.assertEqual(
+                    [b"\xff" * pixels, b"\x9e" * pixels, b"\xce" * pixels, b"\x6a" * pixels],
+                    [plane for plane, _ in planes],
+                )
+
+    @unittest.skipUnless(sys.platform == "darwin", "requires macOS image tools")
+    def test_small_sizes_read_back_through_iconutil_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            iconset = self.create_iconset(root)
+            output = root / "TryOmakaseBSD.icns"
+            self.assertEqual(0, self.invoke(iconset, output).returncode)
+            unpacked = root / "unpacked.iconset"
+            subprocess.run(
+                ["iconutil", "-c", "iconset", "-o", str(unpacked), str(output)],
+                check=True,
+            )
+            for name in ("icon_16x16.png", "icon_32x32.png"):
+                probe = subprocess.run(
+                    ["sips", "-g", "pixelWidth", str(unpacked / name)],
+                    check=True, stdout=subprocess.PIPE, text=True,
+                )
+                self.assertIn(f"pixelWidth: {name[5:7]}", probe.stdout)
 
     @unittest.skipUnless(sys.platform == "darwin", "requires macOS image tools")
     def test_packed_icon_is_readable_by_macos_at_full_resolution(self) -> None:

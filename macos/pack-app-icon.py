@@ -16,12 +16,17 @@ ICNS_SIGNATURE = b"icns"
 UINT32_LIMIT = 1 << 32
 
 # The Retina chunk types deliberately duplicate some pixel dimensions. For
-# example, icp5 is 32 pt at 1x while ic11 is 16 pt at 2x. Keeping both lets
+# example, ic05 is 32 pt at 1x while ic11 is 16 pt at 2x. Keeping both lets
 # AppKit select the intended representation at every supported scale.
+#
+# The 16 and 32 pixel images at 1x are ARGB chunks (ic04, ic05), as iconutil
+# writes them: macOS shows a PNG in their older types icp4 and icp5 as noise,
+# and System Settings draws the app at 16 pixels.
+ARGB_TYPES = {b"ic04", b"ic05"}
 REPRESENTATIONS = (
-    ("icon_16x16.png", 16, b"icp4"),
+    ("icon_16x16.png", 16, b"ic04"),
     ("icon_16x16@2x.png", 32, b"ic11"),
-    ("icon_32x32.png", 32, b"icp5"),
+    ("icon_32x32.png", 32, b"ic05"),
     ("icon_32x32@2x.png", 64, b"ic12"),
     ("icon_128x128.png", 128, b"ic07"),
     ("icon_128x128@2x.png", 256, b"ic13"),
@@ -130,6 +135,81 @@ def checked_png_dimensions(contents: bytes, label: str) -> tuple[int, int]:
     return dimensions
 
 
+def png_rgba(contents: bytes, width: int, height: int) -> bytes:
+    """The pixels of a checked noninterlaced 8-bit RGBA PNG, unfiltered."""
+    offset = len(PNG_SIGNATURE)
+    image_data = bytearray()
+    while offset < len(contents):
+        length = struct.unpack_from(">I", contents, offset)[0]
+        if contents[offset + 4 : offset + 8] == b"IDAT":
+            image_data.extend(contents[offset + 8 : offset + 8 + length])
+        offset += 12 + length
+    decoded = zlib.decompress(image_data)
+    stride = width * 4
+    previous = bytearray(stride)
+    pixels = bytearray()
+    for row in range(height):
+        start = row * (stride + 1)
+        kind = decoded[start]
+        line = bytearray(decoded[start + 1 : start + 1 + stride])
+        for index in range(stride):
+            left = line[index - 4] if index >= 4 else 0
+            up = previous[index]
+            up_left = previous[index - 4] if index >= 4 else 0
+            if kind == 1:
+                predictor = left
+            elif kind == 2:
+                predictor = up
+            elif kind == 3:
+                predictor = (left + up) // 2
+            elif kind == 4:
+                estimate = left + up - up_left
+                distances = (abs(estimate - left), abs(estimate - up), abs(estimate - up_left))
+                predictor = (left, up, up_left)[distances.index(min(distances))]
+            else:
+                predictor = 0
+            line[index] = (line[index] + predictor) & 0xFF
+        pixels.extend(line)
+        previous = line
+    return bytes(pixels)
+
+
+def icns_run_length(plane: bytes) -> bytes:
+    """ICNS run-length encoding: 0x80 + n - 3 repeats the next byte n times
+    (3 to 130), n - 1 below 0x80 copies the next n bytes (1 to 128)."""
+    encoded = bytearray()
+    index = 0
+    while index < len(plane):
+        run = 1
+        while index + run < len(plane) and run < 130 and plane[index + run] == plane[index]:
+            run += 1
+        if run >= 3:
+            encoded += bytes((0x80 + run - 3, plane[index]))
+            index += run
+            continue
+        literal_end = index
+        while literal_end < len(plane) and literal_end - index < 128:
+            if (
+                literal_end + 2 < len(plane)
+                and plane[literal_end] == plane[literal_end + 1] == plane[literal_end + 2]
+            ):
+                break
+            literal_end += 1
+        encoded += bytes((literal_end - index - 1,)) + plane[index:literal_end]
+        index = literal_end
+    return bytes(encoded)
+
+
+def argb_payload(contents: bytes, width: int, height: int) -> bytes:
+    """An ic04 or ic05 payload: "ARGB", then the alpha, red, green and blue
+    planes, each run-length encoded, of the unpremultiplied pixels."""
+    pixels = png_rgba(contents, width, height)
+    payload = bytearray(b"ARGB")
+    for channel in (3, 0, 1, 2):
+        payload += icns_run_length(pixels[channel::4])
+    return bytes(payload)
+
+
 def icon_chunks(iconset: Path) -> list[bytes]:
     if not iconset.is_dir() or iconset.is_symlink():
         raise IconPackError(f"iconset is missing or unsafe: {iconset}")
@@ -159,6 +239,8 @@ def icon_chunks(iconset: Path) -> list[bytes]:
                 f"{dimensions[0]}x{dimensions[1]}"
             )
 
+        if chunk_type in ARGB_TYPES:
+            contents = argb_payload(contents, pixels, pixels)
         chunk_size = len(contents) + 8
         if chunk_size >= UINT32_LIMIT:
             raise IconPackError(f"{name} is too large for an ICNS chunk")
