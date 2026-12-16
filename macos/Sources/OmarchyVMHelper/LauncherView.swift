@@ -16,6 +16,7 @@ struct LauncherActions {
     var manageStorage: () -> Void = {}
     var openStorageLocation: () -> Void = {}
     var setImmersive: (Bool) -> Void = { _ in }
+    var setClipboardSharing: (Bool) -> Void = { _ in }
     var configureKeyboard: () -> Void = {}
     var setStartAutomatically: (Bool) -> Void = { _ in }
     var resetSettings: () -> Void = {}
@@ -614,6 +615,14 @@ private struct StartupSection: View {
                 detail: [StartMenuPresentation.immersiveDetail(isEnabled: state.immersive)]
             ) {
                 LauncherSwitch("Immersive Mode", isOn: state.immersive, set: actions.setImmersive)
+            }
+
+            SettingRow(
+                icon: SettingIcon("doc.on.clipboard", .blue),
+                title: "Share Clipboard",
+                detail: [StartMenuPresentation.clipboardSharingDetail(isEnabled: state.clipboardSharing)]
+            ) {
+                LauncherSwitch("Share Clipboard", isOn: state.clipboardSharing, set: actions.setClipboardSharing)
             }
 
             SettingRow(

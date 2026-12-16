@@ -106,6 +106,11 @@ enum ApplicationPresentation {
                 action: #selector(VMApplicationController.showSettings(_:)),
                 keyEquivalent: ","
             ).target = actionsTarget
+            applicationMenu.addItem(
+                withTitle: "Share Clipboard",
+                action: #selector(VMApplicationController.toggleClipboardSharing(_:)),
+                keyEquivalent: ""
+            ).target = actionsTarget
             applicationMenu.addItem(.separator())
         }
         let servicesItem = applicationMenu.addItem(withTitle: "Services", action: nil, keyEquivalent: "")

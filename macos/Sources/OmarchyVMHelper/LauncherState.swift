@@ -93,6 +93,7 @@ final class LauncherState {
     var firstBootCompleted = false
 
     var immersive = true
+    var clipboardSharing = true
     var keyboardRouting = StartMenuPresentation.keyboardRouting(.defaults)
     var keyboardRoutingIsDefault = true
     var startAutomatically = false

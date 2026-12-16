@@ -29,6 +29,8 @@ QEMU runs the guest under Apple's Hypervisor framework on a `virt` machine with 
 | Keyboard and pointer | `qemu-xhci`, `usb-kbd`, `usb-tablet` (or `usb-mouse`) | `xhci`, `ukbd`, `ums` |
 | Disk | `virtio-blk-pci`, raw file | `vioblk` |
 | Network | `e1000e` (or `virtio-net-pci`), user-mode NAT or a bridge | `em` (or `vio`) |
+| Clipboard | `virtio-net-pci` on an isolated user-mode network of its own | `vio` |
+| First-run answers | `virtio-blk-pci`, raw 64 KiB file, only when the VM is created | `vioblk` |
 | Randomness | `virtio-rng-pci` | `viornd` |
 | Memory balloon | `virtio-balloon-pci` | `viomb` |
 | Serial console | `-serial file:console.log` | `com0` |
@@ -42,6 +44,10 @@ Stock OpenBSD has no driver for `bochs-display` on arm64 and keeps the firmware'
 Stock ArmVirtQemu drives only ramfb and virtio-gpu, so `macos/build-uefi-firmware.sh` builds edk2 with QemuVideoDxe added. The variable store is 64 MiB per VM.
 
 The network card is `e1000e`: OpenBSD's `vio` stalled under a long inbound stream (QEMU: "Guest moved used index", the guest: "device needs reset"), and `em` did not. `OMAKASEBSD_VM_NIC=virtio` selects `virtio-net-pci`.
+
+The clipboard has a network of its own, `10.254.254.0/24` with `restrict=on`, so it reaches neither the Mac nor the outside and works the same with NAT or a bridge. QEMU hands the guest's connections to `10.254.254.100` port 7277 to `clipboard.sock` beside the QMP socket (a `guestfwd`), which `ClipboardSharing.swift` connects to while sharing is on. The guest gives the interface, found by its MAC address `52:54:00:0c:1b:0a`, a fixed address, and its pf lets only the desktop's user connect. The messages are `OCB1`, a type byte, a 32-bit big-endian length and the text; `T` is UTF-8 text of up to 1 MiB, and `H` is a hello, which either side sends when it connects and which the app answers with the Mac's text if it was copied since sharing started. OpenBSD has no virtio console on arm64, and QEMU's `usb-serial` passed input to the guest at a few kilobytes a second. The guest's side is `try/clipboard.c` in the OmakaseBSD repository.
+
+Before a new VM's first boot, the launcher asks for the first-run answers (`FirstRunForm.swift`, `FirstRunSeed.swift`) and writes them to a 64 KiB raw file in a private folder, which it passes as `OMAKASEBSD_VM_SEED`. `run-qemu-gpu.sh` moves the file into its run directory and attaches it as a second disk only when it creates the VM's disk in that launch, and deletes it otherwise; the run directory goes when QEMU stops. The guest reads it once at its first boot, overwrites it with zeros (`try/firstboot` in the OmakaseBSD repository) and applies the user, password, host name, keyboard and time zone. The password is written nowhere else on the Mac.
 
 A guest reboot is a reset inside QEMU (`-action reboot=reset`): QEMU keeps running, and the app sees no exit. Powering the guest off ends QEMU.
 

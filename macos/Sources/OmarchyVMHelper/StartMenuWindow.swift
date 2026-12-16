@@ -45,6 +45,8 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
     private var networkEditor: NetworkEditor?
     private let immersiveMode: () -> Bool
     private let setImmersiveMode: (Bool) -> Void
+    private let clipboardSharing: () -> Bool
+    private let setClipboardSharing: (Bool) -> Void
     private let keyboardRouting: () -> KeyboardRoutingPreferences
     private let saveKeyboardRouting: (KeyboardRoutingPreferences) -> Void
     private let startAutomatically: () -> Bool
@@ -120,6 +122,8 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
         networkService: NetworkServiceControls = .thisApp,
         immersiveMode: @escaping () -> Bool = { true },
         setImmersiveMode: @escaping (Bool) -> Void = { _ in },
+        clipboardSharing: @escaping () -> Bool = { true },
+        setClipboardSharing: @escaping (Bool) -> Void = { _ in },
         keyboardRouting: @escaping () -> KeyboardRoutingPreferences = { .defaults },
         saveKeyboardRouting: @escaping (KeyboardRoutingPreferences) -> Void = { _ in },
         startAutomatically: @escaping () -> Bool = { false },
@@ -165,6 +169,8 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
         self.networkService = networkService
         self.immersiveMode = immersiveMode
         self.setImmersiveMode = setImmersiveMode
+        self.clipboardSharing = clipboardSharing
+        self.setClipboardSharing = setClipboardSharing
         self.keyboardRouting = keyboardRouting
         self.saveKeyboardRouting = saveKeyboardRouting
         self.startAutomatically = startAutomatically
@@ -223,6 +229,7 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
             manageStorage: { [weak self] in self?.showStorageActions() },
             openStorageLocation: { [weak self] in self?.openStorageLocation() },
             setImmersive: { [weak self] in self?.changeImmersiveMode($0) },
+            setClipboardSharing: { [weak self] in self?.changeClipboardSharing($0) },
             configureKeyboard: { [weak self] in self?.beginKeyboardConfiguration() },
             setStartAutomatically: { [weak self] in self?.changeStartAutomatically($0) },
             resetSettings: { [weak self] in self?.confirmSettingsReset() },
@@ -477,6 +484,7 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
         }
         state.firstBootCompleted = firstBootCompleted()
         state.immersive = immersiveMode()
+        state.clipboardSharing = clipboardSharing()
         let routing = keyboardRouting()
         state.keyboardRouting = StartMenuPresentation.keyboardRouting(routing)
         state.keyboardRoutingIsDefault = routing == .defaults
@@ -663,6 +671,16 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
         editor.beginSheet(for: window)
     }
 
+    func changeClipboardSharing(_ isEnabled: Bool) {
+        setClipboardSharing(isEnabled)
+        state.clipboardSharing = isEnabled
+    }
+
+    /// The app menu's Share Clipboard changed the setting.
+    func clipboardSharingDidChange(_ isEnabled: Bool) {
+        state.clipboardSharing = isEnabled
+    }
+
     func changeImmersiveMode(_ isEnabled: Bool) {
         guard !controlsBusy else { return }
         setImmersiveMode(isEnabled)
@@ -686,7 +704,7 @@ final class StartMenuWindow: NSObject, NSWindowDelegate {
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Reset all settings?"
-        alert.informativeText = "Resources, networking, port forwarding, USB device, Immersive Mode, Keyboard, and Skip Launcher return to their defaults. Your VM and its files are not changed."
+        alert.informativeText = "Resources, networking, port forwarding, USB device, Immersive Mode, Share Clipboard, Keyboard, and Skip Launcher return to their defaults. Your VM and its files are not changed."
         let reset = alert.addButton(withTitle: "Reset Settings")
         reset.hasDestructiveAction = true
         alert.addButton(withTitle: "Cancel")

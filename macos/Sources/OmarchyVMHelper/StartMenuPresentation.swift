@@ -173,6 +173,12 @@ enum StartMenuPresentation {
             : "OmakaseBSD opens in a window with the Mac menu bar and Dock available."
     }
 
+    static func clipboardSharingDetail(isEnabled: Bool) -> String {
+        isEnabled
+            ? "Text you copy on the Mac can be pasted in OmakaseBSD, and the other way round."
+            : "The Mac and OmakaseBSD keep separate clipboards."
+    }
+
     static func keyboardRouting(_ preferences: KeyboardRoutingPreferences) -> String {
         let rows: [(String, KeyRoute)] = [
             ("Brightness", preferences.brightness),

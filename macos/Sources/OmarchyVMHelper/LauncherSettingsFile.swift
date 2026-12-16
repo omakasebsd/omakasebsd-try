@@ -45,6 +45,7 @@ final class LauncherSettingsFile: LauncherSettingsStorage {
         USBDevicePreferenceStore.key,
         FullscreenPreferenceStore.key,
         KeyboardRoutingPreferenceStore.key,
+        ClipboardSharingPreferenceStore.key,
     ]
 
     private enum Location {

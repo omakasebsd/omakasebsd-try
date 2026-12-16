@@ -40,6 +40,34 @@ fi
 
 case ${OMAKASEBSD_VM_DRY_RUN:-0} in 0) dry_run=0 ;; 1) dry_run=1 ;; *) fail "OMAKASEBSD_VM_DRY_RUN must be 0 or 1" ;; esac
 
+# The first-run form's answers (FirstRunSeed.swift): a small raw disk the
+# guest reads on the first boot of a new VM and then overwrites with zeros
+# (try/firstboot in the OmakaseBSD repository). It holds the password, so
+# it is moved into the run directory, which is deleted when QEMU stops, and
+# attached only to a VM created now. Its contents are never printed.
+seed_source=${OMAKASEBSD_VM_SEED:-}
+unset OMAKASEBSD_VM_SEED
+if [[ -n $seed_source ]]; then
+  [[ $seed_source == /* && -f $seed_source && ! -L $seed_source && -O $seed_source ]] ||
+    fail "OMAKASEBSD_VM_SEED must be an absolute path to a file of this user"
+fi
+seed_disk=''
+discard_seed() {
+  [[ -z $seed_source ]] || rm -f "$seed_source"
+  seed_source=''
+}
+take_seed() {
+  [[ -n $seed_source ]] || return 0
+  if ((dry_run)); then
+    seed_disk="$work_dir/seed.img"
+    return 0
+  fi
+  seed_disk="$work_dir/seed.img"
+  mv -f "$seed_source" "$seed_disk" 2>/dev/null || cp "$seed_source" "$seed_disk" || seed_disk=''
+  chmod 600 "$seed_disk" 2>/dev/null || true
+  discard_seed
+}
+
 script_dir=$(cd "$(dirname "$0")" && pwd -P)
 resources_dir=$(cd "$script_dir/.." && pwd -P)
 contents_dir=$(cd "$resources_dir/.." && pwd -P)
@@ -607,6 +635,7 @@ cleanup() {
   if declare -F qemu_network_stop >/dev/null && ! qemu_network_stop; then
     ((status != 0)) || status=1
   fi
+  [[ -z ${seed_source:-} ]] || rm -f "$seed_source"
   case $work_dir in /private/tmp/omakasebsd-vm.??????) rm -rf "$work_dir" ;; esac
   exit "$status"
 }
@@ -652,10 +681,12 @@ if [[ $storage_mode == ephemeral ]]; then
   working_vars="$work_dir/efi-vars.fd"
   new_disk "$working_disk"
   new_vars "$working_vars"
+  take_seed
 else
   if [[ ! -f $disk ]]; then
     new_disk "$disk.partial"
     new_vars "$vars"
+    take_seed
     mv -f "$disk.partial" "$disk"
     printf '{"format":1,"kind":"omakasebsd-vm","factory":"%s","created":"%s"}\n' \
       "$factory_identity" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$metadata"
@@ -724,7 +755,24 @@ qemu_args=(
   -object 'rng-random,id=vm-rng,filename=/dev/urandom'
   -device 'virtio-rng-pci,rng=vm-rng'
   -device virtio-balloon-pci
+  # The shared clipboard (ClipboardSharing.swift): a second network of the
+  # VM's own that reaches nothing but the app. QEMU hands the guest's
+  # connection to 10.254.254.100 port 7277 to a socket the app connects to
+  # (try/clipboard.c and try/setup.sh in the OmakaseBSD repository). It is
+  # apart from the VM's network, so it works the same in either mode.
+  # OpenBSD has no virtio console on arm64, and QEMU's USB serial adapter
+  # passed input from the Mac at a few kilobytes a second.
+  -netdev "{\"type\":\"user\",\"id\":\"vm-clipboard\",\"net\":\"10.254.254.0/24\",\"restrict\":true,\"ipv6\":false,\"guestfwd\":[{\"str\":\"tcp:10.254.254.100:7277-unix:$socket_dir/clipboard.sock,server=on,wait=off\"}]}"
+  -device 'virtio-net-pci,netdev=vm-clipboard,mac=52:54:00:0c:1b:0a,romfile='
 )
+# A seed that is not for a VM created now is not needed.
+discard_seed
+if [[ -n $seed_disk ]]; then
+  qemu_args+=(
+    -drive "if=none,id=vm-seed,file=${seed_disk//,/,,},format=raw,media=disk,cache=writethrough"
+    -device 'virtio-blk-pci,drive=vm-seed,serial=vm-seed'
+  )
+fi
 if [[ -n $usb_host_properties ]]; then
   qemu_args+=(
     -device "usb-host,bus=vm-usb.0,id=vm-usb-host,$usb_host_properties"

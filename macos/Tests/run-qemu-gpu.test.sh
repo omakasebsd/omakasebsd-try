@@ -258,7 +258,12 @@ assert_contains "$(OMAKASEBSD_VM_DEBUG_QMP=/private/tmp/debug-qmp.sock launch)" 
 output=$(launch)
 assert_contains "$output" "-device usb-tablet,bus=vm-usb.0,id=vm-tablet "
 assert_contains "$output" "-device e1000e,id=vm-nic,netdev=vm-net,"
-assert_not_contains "$output" "virtio-net-pci"
+assert_not_contains "$output" "virtio-net-pci,id=vm-nic"
+# The clipboard's own network: isolated, with a fixed address for the guest
+# to find it by, and the app's socket beside the QMP socket.
+assert_contains "$output" '"restrict":true'
+assert_contains "$output" "tcp:10.254.254.100:7277-unix:/tmp/omakasebsd-vm."
+assert_contains "$output" "-device virtio-net-pci,netdev=vm-clipboard,mac=52:54:00:0c:1b:0a,romfile="
 output=$(OMAKASEBSD_VM_POINTER=mouse OMAKASEBSD_VM_NIC=virtio launch)
 assert_contains "$output" "-device usb-mouse,bus=vm-usb.0,id=vm-mouse "
 assert_not_contains "$output" "usb-tablet"
@@ -367,6 +372,26 @@ assert_not_contains "$output" "Launch phase"
 qemu_ran && fail "a reset started QEMU"
 output=$(launch --reset-storage)
 [[ -f $state/shell/disk.img ]] || fail "reset-and-launch did not create a new VM"
+
+# --- the first-run answers ------------------------------------------------------------
+# The seed (FirstRunSeed.swift) goes to a VM created now and to no other, and
+# the file the app handed over is gone either way.
+seed_file=$test_root/seed.img
+printf 'OMAKASEBSD-SEED 1\npassword=secret\nEND\n' >"$seed_file"
+launch_env=(OMAKASEBSD_VM_SEED=$seed_file)
+output=$(launch --reset-storage)
+assert_contains "$output" "id=vm-seed,file=/private/tmp/omakasebsd-vm."
+assert_contains "$output" "-device virtio-blk-pci,drive=vm-seed,serial=vm-seed"
+assert_not_contains "$output" "secret"
+[[ ! -e $seed_file ]] || fail "the seed stayed where the app left it"
+printf 'OMAKASEBSD-SEED 1\npassword=secret\nEND\n' >"$seed_file"
+output=$(launch)
+assert_not_contains "$output" "vm-seed"
+[[ ! -e $seed_file ]] || fail "a seed for an existing VM was kept"
+launch_env=(OMAKASEBSD_VM_SEED=relative/seed.img)
+output=$(launch) && fail "a relative seed path was accepted"
+assert_contains "$output" "OMAKASEBSD_VM_SEED must be an absolute path"
+launch_env=()
 
 # --- USB passthrough ------------------------------------------------------------------
 # The app's exact-port form (USBPassthrough.swift).

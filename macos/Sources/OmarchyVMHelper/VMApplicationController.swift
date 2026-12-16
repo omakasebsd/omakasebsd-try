@@ -45,7 +45,7 @@ final class HostPowerNotificationObserver {
 }
 
 @MainActor
-final class VMApplicationController: NSObject, NSApplicationDelegate {
+final class VMApplicationController: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let initialArguments: [String]
     private let baseEnvironment: [String: String]
     private let session: VMRunSession
@@ -55,6 +55,12 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     private let networkStore: VMNetworkPreferenceStore
     private let fullscreenPreferenceStore: FullscreenPreferenceStore
     private let keyboardRoutingPreferenceStore: KeyboardRoutingPreferenceStore
+    private let clipboardSharingStore: ClipboardSharingPreferenceStore
+    private var clipboardBridge: ClipboardBridge?
+    /// The first-run answers for the VM being created, until it exits.
+    private var firstRunSeed: FirstRunSeed?
+    private var firstRunForm: FirstRunForm?
+    private var clipboardSocketPath: String?
     private let startupPreferenceStore: StartupPreferenceStore
     private let resourcePreferenceStore: VMResourcePreferenceStore
     private let resourceLimits: VMResourceLimits
@@ -117,6 +123,7 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         self.networkStore = VMNetworkPreferenceStore(storage: vmSettings)
         self.fullscreenPreferenceStore = FullscreenPreferenceStore(storage: vmSettings)
         self.keyboardRoutingPreferenceStore = KeyboardRoutingPreferenceStore(storage: vmSettings)
+        self.clipboardSharingStore = ClipboardSharingPreferenceStore(storage: vmSettings)
         self.startupPreferenceStore = startupPreferenceStore
         self.resourcePreferenceStore = VMResourcePreferenceStore(storage: vmSettings)
         self.resourceLimits = resourceLimits
@@ -139,6 +146,38 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             initialArguments: initialArguments
         )
         prepareStartMenu(startAutomatically: startAutomatically)
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(toggleClipboardSharing(_:)) {
+            menuItem.state = clipboardSharingStore.load() ? .on : .off
+        }
+        return true
+    }
+
+    @objc func toggleClipboardSharing(_ sender: Any?) {
+        let isEnabled = !clipboardSharingStore.load()
+        changeClipboardSharing(isEnabled)
+        startMenuWindow?.clipboardSharingDidChange(isEnabled)
+    }
+
+    /// Takes effect at once: a running VM's clipboard starts or stops
+    /// following the Mac's.
+    private func changeClipboardSharing(_ isEnabled: Bool) {
+        clipboardSharingStore.save(isEnabled)
+        if isEnabled {
+            startClipboardBridge()
+        } else {
+            clipboardBridge?.stop()
+            clipboardBridge = nil
+        }
+    }
+
+    private func startClipboardBridge() {
+        guard clipboardBridge == nil, let clipboardSocketPath, clipboardSharingStore.load() else { return }
+        let bridge = ClipboardBridge(socketPath: clipboardSocketPath)
+        bridge.start()
+        clipboardBridge = bridge
     }
 
     @objc func showSettings(_ sender: Any?) {
@@ -253,6 +292,12 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
                 preferences.isImmersive = isImmersive
                 store.save(preferences)
             },
+            clipboardSharing: { [weak self] in
+                self?.clipboardSharingStore.load() ?? true
+            },
+            setClipboardSharing: { [weak self] isEnabled in
+                self?.changeClipboardSharing(isEnabled)
+            },
             keyboardRouting: { [weak self] in
                 self?.keyboardRoutingPreferenceStore.load() ?? .defaults
             },
@@ -280,7 +325,7 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
             firstBootCompleted: { UserDefaults.standard.bool(forKey: Self.firstBootCompletedKey) },
             setFirstBootCompleted: { UserDefaults.standard.set(true, forKey: Self.firstBootCompletedKey) },
             launch: { [weak self] in
-                self?.startVirtualMachine()
+                self?.startVirtualMachine(askedFirstRun: false)
             }
         )
         startMenuWindow = startMenu
@@ -302,7 +347,7 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         )
     }
 
-    private func startVirtualMachine() {
+    private func startVirtualMachine(askedFirstRun: Bool) {
         do {
             if isDisposable { _ = try disposableWorkspace.prepare() }
             let accessibilityDecision = AccessibilityLaunchDecision.make(
@@ -320,6 +365,10 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
                 startMenuWindow?.launchDidAbort()
                 return
             }
+            if !askedFirstRun, needsFirstRunAnswers() {
+                presentFirstRunForm()
+                return
+            }
             session.start(arguments: launchArguments(), context: { [weak self] in
                 self?.runContext() ?? VMRunSession.LaunchContext(environment: [:], stateRoot: nil,
                     storageUnavailableReason: "The VM controller is unavailable.", mayCreateFactoryRoot: false)
@@ -333,6 +382,48 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         } catch {
             failLaunch(error)
         }
+    }
+
+    /// A persistent VM whose disk does not exist yet is created by this
+    /// launch, and its first boot can take the first-run answers. A
+    /// disposable VM starts with the image's user every time.
+    private func needsFirstRunAnswers() -> Bool {
+        guard !isDisposable, firstRunSeed == nil, startMenuWindow?.window.isVisible == true,
+              let stateRoot = runContext().stateRoot else { return false }
+        let disk = URL(fileURLWithPath: stateRoot, isDirectory: true)
+            .appendingPathComponent("shell/disk.img")
+        return !FileManager.default.fileExists(atPath: disk.path)
+    }
+
+    private func presentFirstRunForm() {
+        guard let parent = startMenuWindow?.window else {
+            startVirtualMachine(askedFirstRun: true)
+            return
+        }
+        let form = FirstRunForm(defaults: .defaults()) { [weak self] outcome in
+            guard let self else { return }
+            firstRunForm = nil
+            switch outcome {
+            case .cancel:
+                startMenuWindow?.launchDidAbort()
+            case .skip:
+                startVirtualMachine(askedFirstRun: true)
+            case .answers(let answers):
+                do {
+                    firstRunSeed = try FirstRunSeed.write(answers)
+                    startVirtualMachine(askedFirstRun: true)
+                } catch {
+                    failLaunch(error)
+                }
+            }
+        }
+        firstRunForm = form
+        form.beginSheet(for: parent)
+    }
+
+    private func discardFirstRunSeed() {
+        firstRunSeed?.remove()
+        firstRunSeed = nil
     }
 
     private func handle(_ event: VMRunSession.Event) {
@@ -379,6 +470,7 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
         try? networkStore.save(VMNetworkPreferences())
         fullscreenPreferenceStore.save(.defaults)
         keyboardRoutingPreferenceStore.save(.defaults)
+        changeClipboardSharing(true)
         resourcePreferenceStore.clear()
         if let root = startupPreferenceRoot() {
             try? startupPreferenceStore.save(false, storageRoot: root)
@@ -417,8 +509,10 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
 
     private func runContext() -> VMRunSession.LaunchContext {
         let context = childLaunchContext()
+        var environment = context.environment
+        if let firstRunSeed { environment[FirstRunSeed.environmentKey] = firstRunSeed.file.path }
         return VMRunSession.LaunchContext(
-            environment: context.environment,
+            environment: environment,
             stateRoot: context.stateRoot,
             storageUnavailableReason: context.storageUnavailableReason,
             mayCreateFactoryRoot: storageLocationStore.load().isDefault || storageEnvironmentOverride != nil
@@ -533,6 +627,10 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
 
     private func virtualMachineDidStart(qmpSocketPath: String) {
         vmSettings.adoptLegacySettings()
+        // run-qemu-gpu.sh puts the clipboard's socket next to QMP's.
+        clipboardSocketPath = URL(fileURLWithPath: qmpSocketPath)
+            .deletingLastPathComponent().appendingPathComponent("clipboard.sock").path
+        startClipboardBridge()
         if let root = startupPreferenceRoot() {
             do { try startupPreferenceStore.persistPendingChoice(storageRoot: root) }
             catch { fputs("[startup] Could not retain Skip launcher: \(error.localizedDescription)\n", stderr) }
@@ -905,6 +1003,10 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     }
 
     private func childDidExit(_ exit: VMRunSession.Exit) {
+        discardFirstRunSeed()
+        clipboardBridge?.stop()
+        clipboardBridge = nil
+        clipboardSocketPath = nil
         settingsReturnApplication = nil
         if exit.reachedStart {
             startMenuWindow?.dismiss()
@@ -969,6 +1071,7 @@ final class VMApplicationController: NSObject, NSApplicationDelegate {
     }
 
     private func failLaunch(_ error: Error) {
+        discardFirstRunSeed()
         fputs("omakasebsd-vm-helper: \(error.localizedDescription)\n", stderr)
         guard let startMenuWindow else {
             finish(status: 1)
