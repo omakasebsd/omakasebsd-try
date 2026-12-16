@@ -7,15 +7,18 @@ What changed in each release of Try OmakaseBSD, the app and the OmakaseBSD image
 ### App
 
 - Before a new VM starts for the first time, a form asks for your user name, full name, password, host name, keyboard layout and time zone. The keyboard and time zone come from the Mac. The answers reach the VM once, on a small disk that the VM wipes as soon as it has read them, and the password is not kept on the Mac: not in the settings, not in the logs, not in the app's folders. Skip keeps the user omakase with the password omakase.
+- The form's keyboard list is the one Setup > Keyboard shows in the VM: every layout with its variants. A Slovak or Czech Mac starts on Slovak (qwerty) or Czech (qwerty); the QWERTZ layouts are in the list.
 - The clipboard is shared with the VM in both directions: UTF-8 text up to 1 MiB. Settings > Share Clipboard and the app menu turn it off. What was on the Mac's clipboard before the VM started, and text that password managers mark as concealed, stays on the Mac.
 - When the app does not have Accessibility, Home says so at every start, with a button that asks for it and opens the setting. Without it, Super+Space and other system shortcuts reach macOS instead of OmakaseBSD. A new version of the app is a different app to macOS, which keeps the old entry but does not apply it and does not ask again; earlier versions asked only once.
+- The app icon is sharp at 16 and 32 pixels, as in System Settings > Accessibility. Those sizes showed noise.
 - The clipboard travels over a second, isolated network of the VM's own, which reaches nothing but the app. OpenBSD has no virtio console on arm64, and QEMU's USB serial adapter carried text from the Mac at only a few kilobytes a second.
 
 ### Image
 
-- The first boot applies the answers of the app's form (try/firstboot).
+- The first boot applies the answers of the app's form (try/firstboot), and sets the console's keyboard to the one nearest to the desktop's: wscons has no Slovak or Czech map, so their QWERTY variants get US English and QWERTZ gets German.
 - The guest's half of the shared clipboard, which only the desktop's user can reach.
-- Omarchy 4.0.0alpha0p14:
+- Omarchy 4.0.0alpha0p15:
+  - The first session no longer reports "Lua execution timeout in config reload", which left some keyboard shortcuts and menu actions without effect until a reboot. Hyprland gives its configuration 1.5 seconds to load, and the NVIDIA and Apple Silicon detectors it started, which cannot succeed on OpenBSD, used that up on a busy first boot.
   - The colour picker (Super+Print) and the other first-use features started from a key no longer hang when doas asks for a password. The install now asks in a terminal of its own, as it already did from the menu.
   - Reboot and Shut Down, from the menu or from the app, no longer leave core files (Hyprland.core, start-hyprland.core) in the home. The desktop session now ends in order before the system stops seatd, and the session dumps no core files.
 - LocalSend 0.1.1.
