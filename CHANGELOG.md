@@ -17,11 +17,15 @@ What changed in each release of Try OmakaseBSD, the app and the OmakaseBSD image
 
 - The first boot applies the answers of the app's form (try/firstboot), and sets the console's keyboard to the one nearest to the desktop's: wscons has no Slovak or Czech map, so their QWERTY variants get US English and QWERTZ gets German.
 - The guest's half of the shared clipboard, which only the desktop's user can reach.
-- Omarchy 4.0.0alpha0p15:
+- The desktop keeps the window's size when its configuration is loaded again, for example after Setup > Keyboard. It went back to the size the session started with until the window was resized.
+- Omarchy 4.0.0alpha0p16:
   - The first session no longer reports "Lua execution timeout in config reload", which left some keyboard shortcuts and menu actions without effect until a reboot. Hyprland gives its configuration 1.5 seconds to load, and the NVIDIA and Apple Silicon detectors it started, which cannot succeed on OpenBSD, used that up on a busy first boot.
   - The colour picker (Super+Print) and the other first-use features started from a key no longer hang when doas asks for a password. The install now asks in a terminal of its own, as it already did from the menu.
   - Reboot and Shut Down, from the menu or from the app, no longer leave core files (Hyprland.core, start-hyprland.core) in the home. The desktop session now ends in order before the system stops seatd, and the session dumps no core files.
+  - The bar has no agents panel. It offered only agents and sign-ins that OpenBSD does not have. Crush stays in the menu and is the default agent.
+  - Setup > Git installs the GitHub CLI when it is missing.
 - LocalSend 0.1.1.
+- Crush 1.0.0, and the GitHub CLI (gh) is installed.
 
 ## 0.1.1
 
