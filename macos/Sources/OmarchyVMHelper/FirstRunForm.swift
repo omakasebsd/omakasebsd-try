@@ -103,7 +103,7 @@ final class FirstRunForm: NSObject, NSWindowDelegate, NSTextFieldDelegate {
         ])
         let system = NativeSheetChrome.group([
             NativeSheetChrome.row(title: "Host name", control: hostField),
-            NativeSheetChrome.row(title: "Keyboard", detail: "From this Mac; Setup > Keyboard changes it later", control: keyboardPopup),
+            NativeSheetChrome.row(title: "Keyboard", detail: "Setup > Keyboard changes it later", control: keyboardPopup),
             NativeSheetChrome.row(title: "Time zone", detail: "From this Mac", control: timeZonePopup),
         ])
 

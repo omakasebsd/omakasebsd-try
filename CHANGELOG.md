@@ -6,8 +6,8 @@ What changed in each release of Try OmakaseBSD, the app and the OmakaseBSD image
 
 ### App
 
-- Before a new VM starts for the first time, a form asks for your user name, full name, password, host name, keyboard layout and time zone. The keyboard and time zone come from the Mac. The answers reach the VM once, on a small disk that the VM wipes as soon as it has read them, and the password is not kept on the Mac: not in the settings, not in the logs, not in the app's folders. Skip keeps the user omakase with the password omakase.
-- The form's keyboard list is the one Setup > Keyboard shows in the VM: every layout with its variants. A Slovak or Czech Mac starts on Slovak (qwerty) or Czech (qwerty); the QWERTZ layouts are in the list.
+- Before a new VM starts for the first time, a form asks for your user name, full name, password, host name, keyboard layout and time zone. The time zone comes from the Mac; the keyboard starts on English (US). The answers reach the VM once, on a small disk that the VM wipes as soon as it has read them, and the password is not kept on the Mac: not in the settings, not in the logs, not in the app's folders. Skip keeps the user omakase with the password omakase.
+- The form's keyboard list is the one Setup > Keyboard shows in the VM: every layout with its variants, such as Slovak (qwerty) beside Slovak.
 - The clipboard is shared with the VM in both directions: UTF-8 text up to 1 MiB. Settings > Share Clipboard and the app menu turn it off. What was on the Mac's clipboard before the VM started, and text that password managers mark as concealed, stays on the Mac.
 - When the app does not have Accessibility, Home says so at every start, with a button that asks for it and opens the setting. Without it, Super+Space and other system shortcuts reach macOS instead of OmakaseBSD. A new version of the app is a different app to macOS, which keeps the old entry but does not apply it and does not ask again; earlier versions asked only once.
 - The app icon is sharp at 16 and 32 pixels, as in System Settings > Accessibility. Those sizes showed noise.

@@ -72,20 +72,12 @@ struct FirstRunSeedTests {
         #expect(FirstRunAnswers.suggestedUserName(from: "Root") == "")
     }
 
-    @Test("Mac input sources map to XKB layouts, unknown ones to US English")
+    @Test("The form starts on US English and offers every layout and variant")
     func keyboards() {
-        #expect(KeyboardChoice.choice(forInputSource: "com.apple.keylayout.Slovak-QWERTY")
-            == KeyboardChoice(layout: "sk", variant: "qwerty"))
-        #expect(KeyboardChoice.choice(forInputSource: "com.apple.keylayout.German") == KeyboardChoice(layout: "de"))
-        #expect(KeyboardChoice.choice(forInputSource: "com.apple.keylayout.Dvorak")
-            == KeyboardChoice(layout: "us", variant: "dvorak"))
-        #expect(KeyboardChoice.choice(forInputSource: "com.apple.inputmethod.Kotoeri") == KeyboardChoice(layout: "us"))
-        #expect(KeyboardChoice.macLayouts.values.allSatisfy { $0.isValid })
-        // Czech and Slovak start as QWERTY; their QWERTZ layouts stay in the list.
-        #expect(KeyboardChoice.choice(forInputSource: "com.apple.keylayout.Slovak")
-            == KeyboardChoice(layout: "sk", variant: "qwerty"))
-        #expect(KeyboardChoice.choice(forInputSource: "com.apple.keylayout.Czech")
-            == KeyboardChoice(layout: "cz", variant: "qwerty"))
+        #expect(FirstRunAnswers.defaults(macUserName: "juraj", macFullName: "").keyboard == KeyboardChoice(layout: "us"))
+        #expect(KeyboardChoice.standard.isValid)
+        #expect(KeyboardChoice.standard.title == "English (US)")
+        #expect(KeyboardChoice(layout: "sk", variant: "qwerty").isValid)
         #expect(KeyboardChoice(layout: "sk").isValid)
         // The form offers the guest's layouts and variants, not layouts alone.
         #expect(KeyboardLayout.all.count > 400)
