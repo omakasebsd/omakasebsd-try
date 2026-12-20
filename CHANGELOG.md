@@ -2,6 +2,22 @@
 
 What changed in each release of Try OmakaseBSD, the app and the OmakaseBSD image it downloads. Releases are on the [releases page](https://github.com/omakasebsd/omakasebsd-try/releases).
 
+## 0.1.3
+
+### Image
+
+- Setup > AI gives the agents, Crush and Hermes Agent, their models:
+  - Routstr over Lightning: pay an invoice and use the models, without an account. The sats are in a Cashu wallet in the VM. Requests are confidential by default: the Routstr node that serves them cannot read the prompt or the answer. The model's provider can. When no node offers a model confidentially, the request fails; Setup > AI switches to normal requests.
+  - The wallet can be backed up, deposits can be reclaimed from the nodes, and sats can be sent out to a Lightning address or invoice.
+  - Own API Key or Login opens the agents' own choice of provider. Nothing of Routstr is installed then.
+- The agents know that they run on OpenBSD. Omarchy's skills are patched for it, and two new ones cover OmakaseBSD and its administration.
+- Flare, a Signal client, and Fastfetch are installed.
+- `omakase-update` is a package, so it is updated like the others. It also updates firmware, and no longer fails because of packages that are in no repository.
+- The shortcuts that opened web services, such as HEY, are off. They are at the end of `~/.config/hypr/bindings.lua`, commented out.
+- Omarchy 4.0.0alpha0p33 and Crush 1.1.0.
+
+A VM made from an earlier image gets all of this with Update > OmakaseBSD. The first time, pkg_add finds the old `omakase-update` and asks `Repair ? [y/N/a]`. Answer `y`.
+
 ## 0.1.2
 
 ### App
