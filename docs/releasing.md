@@ -39,7 +39,7 @@ Do not push the tag yet. The app takes its version from it, so it has to exist b
 ```sh
 make factory runtime firmware FACTORY_IMAGE=/path/to/omakasebsd-try80.img.zst
 macos/build-app.sh --configuration production --dmg --sign-identity - \
-  --factory-download-url https://github.com/omakasebsd/omakasebsd-try/releases/download/omakasebsd-vX.Y.Z
+  --factory-download-url https://github.com/omakasebsd/omakasebsd-try/releases/download/omakasebsd-vX.Y.Z/
 ```
 
 `--sign-identity -` makes an ad-hoc signature, as long as there is no Apple Developer ID. The results are `dist/TryOmakaseBSD.dmg` and the image's parts in `dist/factory/`.
