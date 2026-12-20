@@ -43,6 +43,7 @@ The image is built in the [OmakaseBSD repository](https://github.com/omakasebsd/
 
 - [Architecture](docs/architecture.md): the app, QEMU, the firmware and the factory image.
 - [Factory image](docs/factory-image.md): what a factory disk must look like.
+- [Releasing](docs/releasing.md): how a release is made, tagged and published.
 - [Contributing](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 ## Credits and license
