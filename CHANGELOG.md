@@ -2,11 +2,15 @@
 
 What changed in each release of Try OmakaseBSD, the app and the OmakaseBSD image it downloads. Releases are on the [releases page](https://github.com/omakasebsd/omakasebsd-try/releases).
 
-## Unreleased
+## 0.1.4
 
 ### App
 
 - Full screen in Immersive Mode has a way out with the mouse. Rest the pointer at the top edge for half a second and a bar with Exit Full Screen appears; it goes when the pointer moves below it. OmakaseBSD's own bar at the same edge works as before: a click or a drag there reaches the VM, and the bar stays away until the pointer has left the edge.
+
+### Image
+
+The same image as in 0.1.3. Update > OmakaseBSD brings the packages published since then.
 
 ## 0.1.3
 
