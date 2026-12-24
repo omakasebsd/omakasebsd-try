@@ -10,7 +10,7 @@ Status: early development. The first preview is on the [releases page](https://g
 
 ## What it does
 
-- Runs OmakaseBSD/arm64 under Apple's Hypervisor framework at native CPU speed and shows its desktop in a window or in full screen.
+- Runs OmakaseBSD/arm64 under Apple's Hypervisor framework at native CPU speed and shows its desktop in a window or in full screen. To leave full screen, rest the pointer at the top edge and press Exit Full Screen in the bar that appears.
 - Creates a persistent VM from a factory disk image and keeps its disk between launches. A disposable VM and a factory reset are in the launcher.
 - Port forwarding (SSH included), bridged networking and USB passthrough (experimental).
 - Command works as Super once you grant Accessibility. Mac keyboard layouts are mapped.

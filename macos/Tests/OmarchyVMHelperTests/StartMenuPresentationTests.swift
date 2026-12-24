@@ -46,7 +46,7 @@ struct StartMenuPresentationTests {
     @Test("immersive guidance distinguishes windowed and fullscreen launch")
     func immersiveGuidance() {
         #expect(StartMenuPresentation.immersiveDetail(isEnabled: true)
-            == "OmakaseBSD opens Full Screen with the Mac menu bar and Dock hidden.")
+            == "OmakaseBSD opens Full Screen with the Mac menu bar and Dock hidden. To leave, rest the pointer at the top edge.")
         #expect(StartMenuPresentation.immersiveDetail(isEnabled: false)
             == "OmakaseBSD opens in a window with the Mac menu bar and Dock available.")
     }

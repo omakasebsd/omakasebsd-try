@@ -1,0 +1,272 @@
+From: Try OmakaseBSD contributors
+Subject: [PATCH] cocoa: a title bar at the top edge of immersive full screen
+
+Immersive full screen hides the menu bar and the title bar, so nothing on the
+screen says how to leave. Show a bar with the app's name and an Exit Full
+Screen button once the pointer has rested at the top edge for half a second,
+and take it away when the pointer moves below it.
+
+macOS's own auto-hidden menu bar and title bar are not used: they come out the
+moment the pointer touches the edge, over the guest's bar, and beside a camera
+housing they come out under the raised window. A click or a drag at the edge
+belongs to the guest and keeps the bar away until the pointer has left the
+edge. Non-immersive full screen keeps macOS's bars.
+
+--- a/ui/cocoa.m
++++ b/ui/cocoa.m
+@@ -870,6 +870,12 @@ @interface QemuCocoaView : NSView
+     bool notchCovered;
+     bool notchLeaving;
+     bool menuTracking;
++    /* The way out of immersive full screen, shown at the top edge. */
++    NSView *topBar;
++    NSButton *topBarButton;
++    NSTextField *topBarTitle;
++    NSTimer *topBarTimer;
++    bool topBarDeclined;
+     /* Host Command keys currently held down in the guest. */
+     BOOL leftCommandGuestDown;
+     BOOL rightCommandGuestDown;
+@@ -883,6 +889,9 @@ - (void) updatePointerTracking;
+ - (bool) vmHasTheKeyboard;
+ - (void) setNotchLeaving:(bool)leaving;
+ - (void) setMenuTracking:(bool)tracking;
++- (void) updateTopBar;
++- (void) declineTopBar;
++- (void) layoutTopBar;
+ - (void) grabMouse;
+ - (void) ungrabMouse;
+ - (void) updateHostCursor;
+@@ -1796,6 +1805,19 @@ static void cocoa_notch_hook_install(void)
+         method, (IMP)cocoa_notch_reserves_menu_bar);
+ }
+ 
++#define COCOA_TOP_BAR_HEIGHT 28
++#define COCOA_TOP_BAR_DWELL_SECONDS 0.5
++
++@interface QemuCocoaTopBar : NSVisualEffectView
++@end
++
++@implementation QemuCocoaTopBar
++- (void) mouseDown:(NSEvent *)event
++{
++    [(QemuCocoaView *)[self superview] declineTopBar];
++}
++@end
++
+ @implementation QemuCocoaView
+ - (id)initWithFrame:(NSRect)frameRect
+ #ifdef CONFIG_OPENGL
+@@ -2189,6 +2211,7 @@ - (void) setNotchLeaving:(bool)leaving
+     notchLeaving = leaving;
+     notchReveal = COCOA_REVEAL_NONE;
+     [self updateNotchLevel];
++    [self updateTopBar];
+ }
+ 
+ - (void) setMenuTracking:(bool)tracking
+@@ -2200,6 +2223,130 @@ - (void) setMenuTracking:(bool)tracking
+     [self updateNotchLevel];
+ }
+ 
++/*
++ * The pointer is on this window's display, at most reach points below the
++ * window's top edge, in immersive full screen with the keyboard in the VM. A
++ * captured relative pointer is nowhere: macOS holds it still.
++ */
++- (bool) pointerWithinTop:(CGFloat)reach
++{
++    NSRect display = [[[self window] screen] frame];
++    NSPoint point = [NSEvent mouseLocation];
++
++    return [self usesImmersivePointerTracking] && !notchLeaving &&
++           [NSApp isActive] && cocoa_head_window_is_key() &&
++           (isAbsoluteEnabled || !isMouseGrabbed) &&
++           point.x >= NSMinX(display) && point.x <= NSMaxX(display) &&
++           point.y <= NSMaxY(display) &&
++           cocoa_edge_distance(point, [[self window] frame], NSRectEdgeMaxY) <= reach;
++}
++
++/*
++ * Immersive full screen hides the menu bar, and the title bar that comes down
++ * with it. macOS would show both the moment the pointer touches the top edge,
++ * over the guest's own bar, and has no delay to set. So the view shows a bar
++ * of its own, once the pointer has rested at the edge. A click or a drag there
++ * is for the guest: no bar then, until the pointer has left the edge.
++ */
++- (void) updateTopBar
++{
++    bool shown = topBar && ![topBar isHidden];
++    bool atTop = [self pointerWithinTop:shown ? NSHeight([topBar bounds]) : 1];
++
++    if (!atTop) {
++        topBarDeclined = false;
++    } else if (!shown && [NSEvent pressedMouseButtons]) {
++        topBarDeclined = true;
++    }
++    if (atTop && !topBarDeclined) {
++        if (!shown && !topBarTimer) {
++            topBarTimer = [NSTimer scheduledTimerWithTimeInterval:COCOA_TOP_BAR_DWELL_SECONDS
++                                                          repeats:NO
++                                                            block:^(NSTimer *timer) {
++                topBarTimer = nil;
++                if ([self pointerWithinTop:1] && ![NSEvent pressedMouseButtons]) {
++                    [self showTopBar];
++                }
++            }];
++        }
++        return;
++    }
++    [topBarTimer invalidate];
++    topBarTimer = nil;
++    if (shown) {
++        [topBar setHidden:YES];
++        if (isAbsoluteEnabled && [self pointerWithinTop:CGFLOAT_MAX]) {
++            [self grabMouse];
++        }
++    }
++}
++
++- (void) declineTopBar
++{
++    topBarDeclined = true;
++    [self updateTopBar];
++}
++
++- (void) showTopBar
++{
++    if (!topBar) {
++        QemuCocoaTopBar *bar = [[QemuCocoaTopBar alloc] initWithFrame:NSZeroRect];
++
++        [bar setMaterial:NSVisualEffectMaterialTitlebar];
++        [bar setBlendingMode:NSVisualEffectBlendingModeWithinWindow];
++        [bar setState:NSVisualEffectStateActive];
++        topBarButton = [NSButton buttonWithTitle:@"Exit Full Screen"
++                                          target:[NSApp delegate]
++                                          action:@selector(doToggleFullScreen:)];
++        [topBarButton setControlSize:NSControlSizeSmall];
++        [topBarButton setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
++        [topBarButton sizeToFit];
++        topBarTitle = [NSTextField labelWithString:cocoa_product_name()];
++        [topBarTitle setFont:[NSFont titleBarFontOfSize:0]];
++        [topBarTitle sizeToFit];
++        [bar addSubview:topBarButton];
++        [bar addSubview:topBarTitle];
++        [self addSubview:bar];
++        topBar = bar;
++    }
++    [topBar setHidden:NO];
++    [self layoutTopBar];
++    /* The pointer is the Mac's while it is on the bar. */
++    [self ungrabMouse];
++}
++
++/*
++ * Across the top of the window, as tall as the camera strip where there is
++ * one, with nothing in the middle, which the camera housing covers. The title
++ * comes first: the guest's menu and workspaces are in that corner, and a click
++ * meant for them must not leave full screen. The view's bounds are in guest
++ * pixels (guestBounds), the bar's in points.
++ */
++- (void) layoutTopBar
++{
++    NSRect bounds = [self bounds];
++    NSSize size = [self frame].size;
++    CGFloat height = COCOA_TOP_BAR_HEIGHT;
++    CGFloat unit;
++    NSSize button, title;
++
++    if (!topBar || size.height <= 0) {
++        return;
++    }
++    if ([self coversNotch]) {
++        height = MAX(height, cocoa_notch_strip([[self window] screen]));
++    }
++    unit = NSHeight(bounds) / size.height;
++    [topBar setFrame:NSMakeRect(NSMinX(bounds), NSMaxY(bounds) - height * unit,
++                                NSWidth(bounds), height * unit)];
++    [topBar setBounds:NSMakeRect(0, 0, size.width, height)];
++    button = [topBarButton frame].size;
++    title = [topBarTitle frame].size;
++    [topBarTitle setFrameOrigin:NSMakePoint(12, round((height - title.height) / 2))];
++    [topBarButton setFrameOrigin:NSMakePoint(12 + title.width + 12,
++                                             round((height - button.height) / 2))];
++}
++
+ - (NSSize) screenSafeAreaSize
+ {
+     NSSize size = [[[self window] screen] frame].size;
+@@ -2298,6 +2445,7 @@ - (void) updateScale
+         [self setBounds:[self guestBounds]];
+     }
+ 
++    [self layoutTopBar];
+     [self updateCursorLayout];
+ }
+ 
+@@ -3163,11 +3311,12 @@ - (void) mouseExited:(NSEvent *)event
+     if (isAbsoluteEnabled && isMouseGrabbed) {
+         [self ungrabMouse];
+     }
++    [self updateTopBar];
+ }
+ 
+ - (void) mouseEntered:(NSEvent *)event
+ {
+-    if (isAbsoluteEnabled && !isMouseGrabbed) {
++    if (isAbsoluteEnabled && !isMouseGrabbed && (!topBar || [topBar isHidden])) {
+         [self grabMouse];
+     }
+ }
+@@ -3237,30 +3386,35 @@ - (BOOL) acceptsFirstMouse:(NSEvent *)event
+ - (void) mouseMoved:(NSEvent *)event
+ {
+     [self updateNotchReveal];
++    [self updateTopBar];
+     [self handleMouseEvent:event];
+ }
+ 
+ - (void) mouseDown:(NSEvent *)event
+ {
+     keyboard_released = false;
++    [self declineTopBar];
+     [self handleMouseEvent:event button:INPUT_BUTTON_LEFT down:true];
+ }
+ 
+ - (void) rightMouseDown:(NSEvent *)event
+ {
+     keyboard_released = false;
++    [self declineTopBar];
+     [self handleMouseEvent:event button:INPUT_BUTTON_RIGHT down:true];
+ }
+ 
+ - (void) otherMouseDown:(NSEvent *)event
+ {
+     keyboard_released = false;
++    [self declineTopBar];
+     [self handleMouseEvent:event button:INPUT_BUTTON_MIDDLE down:true];
+ }
+ 
+ - (void) mouseDragged:(NSEvent *)event
+ {
+     [self updateNotchReveal];
++    [self updateTopBar];
+     [self handleMouseEvent:event];
+ }
+ 
+@@ -3884,6 +4038,7 @@ - (void) windowDidResignKey: (NSNotification *)aNotification
+         }
+         for (unsigned i = 0; i < head_count; i++) {
+             [heads[i].view updateNotchLevel];
++            [heads[i].view updateTopBar];
+         }
+     });
+ }
+@@ -3895,6 +4050,7 @@ - (void) applicationDidResignActive: (NSNotification *)aNotification
+         [heads[i].view ungrabMouse];
+         [heads[i].view raiseAllKeys];
+         [heads[i].view updateNotchLevel];
++        [heads[i].view updateTopBar];
+     }
+ }
+ 

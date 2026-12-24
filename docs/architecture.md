@@ -21,6 +21,8 @@ The launcher shows a start menu. Launching runs `Resources/scripts/run-qemu-gpu.
 
 QEMU runs the guest under Apple's Hypervisor framework on a `virt` machine with GICv3. Its Cocoa display shows the guest in the app's window or in full screen. With the Accessibility permission, the Cocoa layer captures Command chords and sends Command as Super.
 
+Immersive full screen hides the Mac's menu bar, title bar and Dock. When the pointer rests at the top edge of the screen for half a second, QEMU shows a bar of its own there, with Exit Full Screen, and takes it away when the pointer moves below it. The wait keeps the guest's bar, which is at the same edge, usable: a click or a drag at the edge goes to the guest, and no bar appears until the pointer has left the edge. macOS's own bars have no such wait, so only full screen with Immersive Mode off uses them. While the VM holds a relative pointer (`OMAKASEBSD_VM_POINTER=mouse`, or before OpenBSD has started its USB tablet), there is no pointer position to go by; the Release keyboard and mouse shortcut, Control-Option-G by default, frees the pointer first.
+
 ## The virtual hardware
 
 | Device | QEMU | OpenBSD |

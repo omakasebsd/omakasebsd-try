@@ -169,7 +169,7 @@ enum StartMenuPresentation {
 
     static func immersiveDetail(isEnabled: Bool) -> String {
         isEnabled
-            ? "OmakaseBSD opens Full Screen with the Mac menu bar and Dock hidden."
+            ? "OmakaseBSD opens Full Screen with the Mac menu bar and Dock hidden. To leave, rest the pointer at the top edge."
             : "OmakaseBSD opens in a window with the Mac menu bar and Dock available."
     }
 
